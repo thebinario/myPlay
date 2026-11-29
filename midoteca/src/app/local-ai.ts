@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import { resolveAppDataDir } from '../core/app-paths';
 import {
   SqliteTranscriptStore,
+  SqliteTranscriptTranslationStore,
+  type TranscriptTranslator,
   TranscriptionService,
   type AudioDecoder,
   type Transcriber,
@@ -17,6 +19,7 @@ import { createDefaultLlm, defaultLlmModel, ggufFileName } from '../platform/ai/
 import { removeModels } from '../platform/ai/local-models';
 import { LocalModelRegistry, type LocalModelStatus } from '../platform/ai/model-registry';
 import { WHISPER_MODEL, WhisperTranscriber } from '../platform/ai/whisper-transcriber';
+import { LlmTranscriptTranslator } from '../platform/ai/llm-transcript-translator';
 import { FfmpegAudioDecoder } from '../platform/media/ffmpeg-audio-decoder';
 import type { SqliteDatabase } from '../platform/persistence/sqlite/database';
 import type { TranscriptionTools } from './background-jobs';
@@ -36,6 +39,8 @@ export interface LocalAiOptions {
   audio?: AudioDecoder;
   embedder?: Embedder;
   llm?: LlmClient;
+  /** Test seam; defaults to the local language model (when it exists). */
+  translator?: TranscriptTranslator;
 }
 
 export interface LocalAiTools {
@@ -119,15 +124,31 @@ export function createLocalAi(
   const transcriber =
     options.transcriber ?? (defaults ? new WhisperTranscriber(modelOptions) : undefined);
   const llm = options.llm ?? (defaults ? createDefaultLlm(modelOptions, llmModel) : undefined);
+  const structured = isStructuredLlm(llm) ? llm : undefined;
+  const translator =
+    options.translator ?? (structured ? new LlmTranscriptTranslator(structured) : undefined);
   return {
     ai,
     tools: {
       transcription: transcriber
-        ? { store, service, transcriber, audio: options.audio ?? new FfmpegAudioDecoder() }
+        ? {
+            store,
+            service,
+            transcriber,
+            audio: options.audio ?? new FfmpegAudioDecoder(),
+            ...(translator
+              ? {
+                  translation: {
+                    store: new SqliteTranscriptTranslationStore(database),
+                    translator,
+                  },
+                }
+              : {}),
+          }
         : undefined,
       embedder: options.embedder ?? (defaults ? new E5Embedder(modelOptions) : undefined),
       llm,
-      structured: isStructuredLlm(llm) ? llm : undefined,
+      structured,
     },
   };
 }

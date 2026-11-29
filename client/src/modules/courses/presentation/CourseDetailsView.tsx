@@ -17,6 +17,8 @@ import { LessonTranscriptBadge } from '@/modules/courses/presentation/LessonTran
 import { WatchedElsewhereNotice } from '@/modules/courses/presentation/WatchedElsewhereNotice';
 import { CourseProgressCard } from './CourseProgressCard';
 import { CourseAiOrganizer } from '@/modules/courses/presentation/CourseAiOrganizer';
+import { UnsupportedFileRow } from '@/modules/courses/presentation/UnsupportedFileRow';
+import { moduleContentSummary } from '@/modules/courses/presentation/module-content-summary';
 
 interface CourseDetailsViewProps {
   course: Course;
@@ -187,6 +189,10 @@ export const CourseDetailsView: React.FC<CourseDetailsViewProps> = ({
                     ...(mod.documents ?? []),
                     ...(mod.id === firstModuleId ? courseDocuments : []),
                   ];
+                  const moduleOtherFiles = [
+                    ...(mod.otherFiles ?? []),
+                    ...(mod.id === firstModuleId ? (course.otherFiles ?? []) : []),
+                  ];
 
                   return (
                     <div
@@ -225,8 +231,13 @@ export const CourseDetailsView: React.FC<CourseDetailsViewProps> = ({
                               borderRadius: '4px',
                             }}
                           >
-                            {modCompletedLessons}/{mod.lessons.length} aulas ·{' '}
-                            {moduleDocuments.length} PDFs
+                            {moduleContentSummary({
+                              completed: modCompletedLessons,
+                              lessons: mod.lessons.length,
+                              pdfs: moduleDocuments.length,
+                              audios: mod.audioCount ?? 0,
+                              others: moduleOtherFiles.length,
+                            })}
                           </span>
                         </div>
 
@@ -494,6 +505,9 @@ export const CourseDetailsView: React.FC<CourseDetailsViewProps> = ({
                               </div>
                             );
                           })}
+                          {moduleOtherFiles.map((file) => (
+                            <UnsupportedFileRow key={file.id} file={file} />
+                          ))}
                         </div>
                       )}
                     </div>

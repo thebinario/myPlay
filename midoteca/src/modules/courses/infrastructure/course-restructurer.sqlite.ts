@@ -15,7 +15,9 @@ interface LessonRow {
 
 /**
  * Applies a new module layout in a single transaction. New modules are
- * manual (title and order), so a rescan never reshuffles them; lessons are
+ * manual (title and order) and marked as AI-suggested: a rescan keeps them
+ * while the files stay put, and the folder layout wins once the files are
+ * reorganized (see migration 0019); lessons are
  * moved, never recreated; old modules are removed only after their materials
  * were re-linked. Catalog only: files stay untouched.
  */
@@ -51,11 +53,14 @@ export class SqliteCourseRestructurer implements CourseRestructurer {
       const sectionId = oldModules.find((module) => module.section_id)?.section_id ?? null;
       const insertModule = this.db.prepare(
         `INSERT INTO course_modules
-           (id, course_id, title, sort_order, sort_source, relative_path, detected_title, title_source, section_id)
-         VALUES (?, ?, ?, ?, 'manual', NULL, ?, 'manual', ?)`,
+           (id, course_id, title, sort_order, sort_source, relative_path, detected_title, title_source, section_id,
+            suggested_by_ai)
+         VALUES (?, ?, ?, ?, 'manual', NULL, ?, 'manual', ?, 1)`,
       );
       const moveLesson = this.db.prepare(
-        `UPDATE lessons SET module_id = ?, sort_order = ?, sort_source = 'manual' WHERE id = ?`,
+        // ai_placed_path: the placement holds while the file stays there (0019).
+        `UPDATE lessons SET module_id = ?, sort_order = ?, sort_source = 'manual', ai_placed_path = relative_path
+          WHERE id = ?`,
       );
       const newIds = modules.map((module, index) => {
         const id = newId();

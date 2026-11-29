@@ -23,6 +23,8 @@ export interface MediaTouch {
   fileSize: number | null;
   modifiedAt: string | null;
   runToken: string;
+  /** New kind when a moved file changed extension (e.g. .mp4 → .m4a). */
+  mediaType?: MediaType;
 }
 
 export interface MediaInsert extends MediaTouch {
@@ -93,6 +95,29 @@ export interface AddTrackInput {
   path: string | null;
 }
 
+export interface ModuleAudioLink {
+  mediaFileId: string;
+  moduleId: string;
+  title: string;
+  sortOrder: number;
+}
+
+/** A lesson of the new plan and the media files it plays. */
+export interface PlannedLessonMedia {
+  relativePath: string;
+  mediaFileIds: readonly string[];
+}
+
+/** An unsupported file of a course, in its module or at course level. */
+export interface CourseFileLink {
+  mediaFileId: string;
+  courseId: string;
+  moduleId: string | null;
+  fileName: string;
+  extension: string;
+  sortOrder: number;
+}
+
 export interface IndexingStore {
   transaction<T>(fn: () => T): T;
 
@@ -130,9 +155,31 @@ export interface IndexingStore {
   hasModule(courseId: string, relativePath: string): boolean;
   /** The lesson exists in the course and its placement was chosen manually. */
   isLessonPinned(courseId: string, relativePath: string): boolean;
+  /**
+   * Lessons whose files are no longer videos (renamed to an audio, for example)
+   * and are not in the new plan leave the list; a lesson with progress or a
+   * note is kept, so nothing the user did is lost.
+   */
+  removeLessonsWithoutVideo(courseId: string, plannedRelativePaths: readonly string[]): void;
+  /**
+   * Lessons whose files were moved or renamed keep their id (progress, notes):
+   * the lesson that already plays a planned lesson media, at a path that is no
+   * longer planned, takes the new path. A duplicate left at the new path by an
+   * older scan is folded into it.
+   */
+  adoptMovedLessons(courseId: string, planned: readonly PlannedLessonMedia[]): void;
+  /** Drops AI-suggested modules left without lessons (the folders took over). */
+  removeEmptyAiModules(courseId: string): void;
   linkLessonMedia(lessonId: string, mediaFileId: string, role: LessonMediaRole): void;
   upsertDocument(input: UpsertDocumentInput): UpsertTitleResult;
   linkDocument(input: LinkDocumentInput): void;
+  /**
+   * Replaces the audio → module links of the source with the given links (rebuilt on
+   * every scan). Play counters live elsewhere and are kept.
+   */
+  replaceModuleAudios(sourceId: string, links: readonly ModuleAudioLink[]): void;
+  /** Replaces the unsupported-file links of the source (rebuilt on every scan). */
+  replaceCourseFiles(sourceId: string, links: readonly CourseFileLink[]): void;
   addMediaTrack(input: AddTrackInput): void;
 }
 

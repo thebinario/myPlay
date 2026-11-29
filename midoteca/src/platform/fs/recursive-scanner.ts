@@ -17,14 +17,31 @@ const VIDEO_EXTENSIONS = new Set([
 ]);
 const PDF_EXTENSIONS = new Set(['.pdf']);
 const SUBTITLE_EXTENSIONS = new Set(['.srt', '.vtt', '.ass', '.ssa']);
+const AUDIO_EXTENSIONS = new Set([
+  '.mp3',
+  '.m4a',
+  '.aac',
+  '.wav',
+  '.ogg',
+  '.oga',
+  '.opus',
+  '.flac',
+]);
 
-/** Classifies a file extension into a supported media kind, or null. */
-export function classifyExtension(extension: string): MediaKind | null {
+/** System clutter that is never course material. */
+const SYSTEM_FILES = new Set(['thumbs.db', 'desktop.ini']);
+
+/**
+ * Classifies a file extension. Every file of a course is catalogued: what the
+ * app cannot open is 'other' (listed as unsupported).
+ */
+export function classifyExtension(extension: string): MediaKind {
   const ext = extension.toLowerCase();
   if (VIDEO_EXTENSIONS.has(ext)) return 'video';
   if (PDF_EXTENSIONS.has(ext)) return 'pdf';
   if (SUBTITLE_EXTENSIONS.has(ext)) return 'subtitle';
-  return null;
+  if (AUDIO_EXTENSIONS.has(ext)) return 'audio';
+  return 'other';
 }
 
 function extensionOf(fileName: string): string {
@@ -101,6 +118,8 @@ export class RecursiveFileScanner implements FileScanner {
           emit();
 
           const childAbsolute = join(current.absolutePath, entry.name);
+          // Hidden entries (.midoteca, .DS_Store, .git) and system clutter.
+          if (entry.name.startsWith('.') || SYSTEM_FILES.has(entry.name.toLowerCase())) continue;
 
           if (entry.isDirectory()) {
             stack.push({
@@ -136,7 +155,6 @@ export class RecursiveFileScanner implements FileScanner {
           if (!isFile) continue;
 
           const kind = classifyExtension(extensionOf(entry.name));
-          if (!kind) continue;
 
           let stats;
           try {

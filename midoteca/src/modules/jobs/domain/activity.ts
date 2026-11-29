@@ -9,6 +9,7 @@ export type ActivityKind =
   | 'media-analysis'
   | 'media-check'
   | 'transcription'
+  | 'translation'
   | 'content-extraction'
   | 'embeddings'
   | 'course-organization'
@@ -57,6 +58,7 @@ const KIND_BY_JOB_TYPE: Record<string, ActivityKind> = {
   'media.analyze-source': 'media-analysis',
   'media.check-playability': 'media-check',
   'media.transcribe-source': 'transcription',
+  'media.translate-source': 'translation',
   'search.extract-content': 'content-extraction',
   'search.embed-chunks': 'embeddings',
   'courses.suggest-organization': 'course-organization',
@@ -67,6 +69,7 @@ const LABELS: Record<ActivityKind, string> = {
   'media-analysis': 'Análise de mídia',
   'media-check': 'Verificação de vídeos',
   transcription: 'Transcrição',
+  translation: 'Tradução da transcrição',
   'content-extraction': 'Indexação de documentos',
   embeddings: 'Busca inteligente',
   'course-organization': 'Organizando curso com IA',

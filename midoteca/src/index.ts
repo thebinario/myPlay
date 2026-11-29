@@ -16,6 +16,7 @@ export * from './modules/jobs';
 export * from './modules/settings';
 export * from './modules/indexing';
 export * from './modules/search';
+export * from './modules/audio';
 export * from './modules/assistant';
 export * from './modules/study';
 export * from './modules/notebook';

@@ -34,6 +34,7 @@ import {
   type MediaRemuxer,
   type MediaRepository,
   type Transcriber,
+  type TranscriptTranslator,
 } from '../modules/media';
 import { AssistantService, type LlmClient } from '../modules/assistant';
 import { createLocalAi, type LocalAi } from './local-ai';
@@ -84,6 +85,7 @@ import {
   SqliteLessonNoteRepository,
   SqliteMethodologyRepository,
 } from '../modules/notebook';
+import { LessonAudioService, SqliteAudioCatalog } from '../modules/audio';
 import {
   DocumentAnnotationService,
   SqliteDocumentAnnotationRepository,
@@ -128,6 +130,7 @@ export interface MidotecaOptions {
     audio?: AudioDecoder;
     embedder?: Embedder;
     llm?: LlmClient;
+    translator?: TranscriptTranslator;
   };
 }
 
@@ -200,6 +203,8 @@ export interface Midoteca {
   readonly notebook: CourseNotebookService;
   /** Highlights, text and pen over PDFs (the PDF file is never modified). */
   readonly annotations: DocumentAnnotationService;
+  /** Audios of the modules shown with the lesson: play count and transcript. */
+  readonly audio: LessonAudioService;
   close(): void;
 }
 
@@ -387,6 +392,11 @@ export function createMidoteca(options: MidotecaOptions = {}): Midoteca {
     study,
     notebook,
     annotations,
+    audio: new LessonAudioService({
+      catalog: new SqliteAudioCatalog(database),
+      transcripts: transcriptCues,
+      targetLanguage: () => localAi.ai.transcription.language(),
+    }),
     contentSearch: new ContentSearchService(content),
     subtitles: new LessonSubtitlesService({
       lookup: new SqliteLessonSubtitleLookup(database),

@@ -7,6 +7,9 @@ import type {
   AddTrackInput,
   IndexingStore,
   LinkDocumentInput,
+  ModuleAudioLink,
+  CourseFileLink,
+  PlannedLessonMedia,
   MediaIndexRecord,
   MediaInsert,
   MediaTouch,
@@ -121,11 +124,19 @@ export class SqliteIndexingStore implements IndexingStore {
     this.db
       .prepare(
         `UPDATE media_files
-           SET relative_path = ?, file_size = ?, modified_at = ?,
+           SET relative_path = ?, file_size = ?, modified_at = ?, media_type = COALESCE(?, media_type),
                availability = 'available', last_seen_at = ?, updated_at = ?
          WHERE id = ?`,
       )
-      .run(input.relativePath, input.fileSize, input.modifiedAt, input.runToken, nowIso(), id);
+      .run(
+        input.relativePath,
+        input.fileSize,
+        input.modifiedAt,
+        input.mediaType ?? null,
+        input.runToken,
+        nowIso(),
+        id,
+      );
   }
 
   invalidateAnalysis(id: string): void {
@@ -445,14 +456,14 @@ export class SqliteIndexingStore implements IndexingStore {
     // keeps its id (and progress) and only changes module.
     const existing = this.db
       .prepare(
-        `SELECT l.id, l.title, l.title_source, l.sort_source, l.module_id FROM lessons l
+        `SELECT l.id, l.title, l.title_source, l.sort_source, l.module_id, l.ai_placed_path FROM lessons l
            JOIN course_modules m ON m.id = l.module_id
          WHERE m.course_id = ? AND l.relative_path = ?
          ORDER BY l.module_id = ? DESC
          LIMIT 1`,
       )
       .get(input.courseId, input.relativePath, input.moduleId) as
-      (SortableTitleRow & { module_id: string }) | undefined;
+      (SortableTitleRow & { module_id: string; ai_placed_path: string | null }) | undefined;
 
     if (existing) {
       const resolved = this.resolveTitle(
@@ -461,8 +472,13 @@ export class SqliteIndexingStore implements IndexingStore {
         input.detectedTitle,
         input.manifestTitle,
       );
-      // A user-defined order or placement is never clobbered by a rescan.
-      if (existing.sort_source === 'manual') {
+      // A user-defined order or placement is never clobbered by a rescan. An AI
+      // placement holds only while the file stays where the AI found it: once
+      // the folders are reorganized, the folder layout (primary) wins.
+      if (
+        existing.sort_source === 'manual' &&
+        !aiPlacementOverruled(existing.ai_placed_path, input.relativePath)
+      ) {
         this.db
           .prepare(
             `UPDATE lessons
@@ -475,7 +491,7 @@ export class SqliteIndexingStore implements IndexingStore {
           .prepare(
             `UPDATE lessons
                SET detected_title = ?, title = ?, title_source = ?, sort_order = ?, sort_source = 'detected',
-                   module_id = ?
+                   module_id = ?, ai_placed_path = NULL
              WHERE id = ?`,
           )
           .run(
@@ -633,12 +649,90 @@ export class SqliteIndexingStore implements IndexingStore {
     );
   }
 
+  adoptMovedLessons(courseId: string, planned: readonly PlannedLessonMedia[]): void {
+    const plannedPaths = JSON.stringify(planned.map((lesson) => lesson.relativePath));
+    const predecessorOf = this.db.prepare(
+      `SELECT l.id FROM lessons l
+         JOIN course_modules m ON m.id = l.module_id
+         JOIN lesson_media lm ON lm.lesson_id = l.id AND lm.role = 'primary'
+        WHERE m.course_id = ? AND lm.media_file_id = ?
+          AND (l.relative_path IS NULL OR l.relative_path NOT IN (SELECT value FROM json_each(?)))
+        ORDER BY l.rowid
+        LIMIT 1`,
+    );
+    const lessonAt = this.db.prepare(
+      `SELECT l.id FROM lessons l JOIN course_modules m ON m.id = l.module_id
+        WHERE m.course_id = ? AND l.relative_path = ?`,
+    );
+    for (const lesson of planned) {
+      for (const mediaFileId of lesson.mediaFileIds) {
+        const predecessor = predecessorOf.get(courseId, mediaFileId, plannedPaths) as
+          { id: string } | undefined;
+        if (!predecessor) continue;
+        const current = lessonAt.get(courseId, lesson.relativePath) as { id: string } | undefined;
+        if (current && current.id !== predecessor.id) {
+          this.mergeLessonInto(current.id, predecessor.id);
+        }
+        this.db
+          .prepare(`UPDATE lessons SET relative_path = ? WHERE id = ?`)
+          .run(lesson.relativePath, predecessor.id);
+        break;
+      }
+    }
+  }
+
+  /**
+   * Folds a duplicate lesson into the original: what only the duplicate has
+   * (progress, note, lesson materials) moves over, then the duplicate goes.
+   */
+  private mergeLessonInto(duplicateId: string, originalId: string): void {
+    for (const table of ['playback_progress', 'lesson_notes']) {
+      this.db
+        .prepare(
+          `UPDATE ${table} SET lesson_id = ?
+            WHERE lesson_id = ? AND NOT EXISTS (SELECT 1 FROM ${table} WHERE lesson_id = ?)`,
+        )
+        .run(originalId, duplicateId, originalId);
+    }
+    this.db
+      .prepare(`UPDATE document_links SET lesson_id = ? WHERE lesson_id = ?`)
+      .run(originalId, duplicateId);
+    this.db.prepare(`DELETE FROM lessons WHERE id = ?`).run(duplicateId);
+  }
+
+  removeLessonsWithoutVideo(courseId: string, plannedRelativePaths: readonly string[]): void {
+    this.db
+      .prepare(
+        `DELETE FROM lessons
+          WHERE module_id IN (SELECT id FROM course_modules WHERE course_id = ?)
+            AND (relative_path IS NULL OR relative_path NOT IN (SELECT value FROM json_each(?)))
+            AND EXISTS (SELECT 1 FROM lesson_media lm WHERE lm.lesson_id = lessons.id)
+            AND NOT EXISTS (
+              SELECT 1 FROM lesson_media lm JOIN media_files mf ON mf.id = lm.media_file_id
+               WHERE lm.lesson_id = lessons.id AND mf.media_type = 'video')
+            AND NOT EXISTS (SELECT 1 FROM playback_progress p WHERE p.lesson_id = lessons.id)
+            AND NOT EXISTS (SELECT 1 FROM lesson_notes n WHERE n.lesson_id = lessons.id)`,
+      )
+      .run(courseId, JSON.stringify(plannedRelativePaths));
+  }
+
+  removeEmptyAiModules(courseId: string): void {
+    this.db
+      .prepare(
+        `DELETE FROM course_modules
+          WHERE course_id = ? AND suggested_by_ai = 1
+            AND NOT EXISTS (SELECT 1 FROM lessons WHERE lessons.module_id = course_modules.id)`,
+      )
+      .run(courseId);
+  }
+
   isLessonPinned(courseId: string, relativePath: string): boolean {
     return (
       this.db
         .prepare(
           `SELECT 1 FROM lessons l JOIN course_modules m ON m.id = l.module_id
-            WHERE m.course_id = ? AND l.relative_path = ? AND l.sort_source = 'manual'`,
+            WHERE m.course_id = ? AND l.relative_path = ? AND l.sort_source = 'manual'
+              AND (l.ai_placed_path IS NULL OR l.ai_placed_path = l.relative_path)`,
         )
         .get(courseId, relativePath) !== undefined
     );
@@ -690,6 +784,44 @@ export class SqliteIndexingStore implements IndexingStore {
       )
       .run(id, input.mediaFileId, title, input.detectedTitle, titleSource);
     return { id, title, titleSource, created: true };
+  }
+
+  replaceModuleAudios(sourceId: string, links: readonly ModuleAudioLink[]): void {
+    this.db
+      .prepare(
+        `DELETE FROM module_audios
+          WHERE media_file_id IN (SELECT id FROM media_files WHERE source_id = ?)`,
+      )
+      .run(sourceId);
+    const insert = this.db.prepare(
+      `INSERT INTO module_audios (media_file_id, module_id, title, sort_order) VALUES (?, ?, ?, ?)`,
+    );
+    for (const link of links) {
+      insert.run(link.mediaFileId, link.moduleId, link.title, link.sortOrder);
+    }
+  }
+
+  replaceCourseFiles(sourceId: string, links: readonly CourseFileLink[]): void {
+    this.db
+      .prepare(
+        `DELETE FROM course_files
+          WHERE media_file_id IN (SELECT id FROM media_files WHERE source_id = ?)`,
+      )
+      .run(sourceId);
+    const insert = this.db.prepare(
+      `INSERT INTO course_files (media_file_id, course_id, module_id, file_name, extension, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    );
+    for (const link of links) {
+      insert.run(
+        link.mediaFileId,
+        link.courseId,
+        link.moduleId,
+        link.fileName,
+        link.extension,
+        link.sortOrder,
+      );
+    }
   }
 
   linkDocument(input: LinkDocumentInput): void {
@@ -752,4 +884,9 @@ export class SqliteIndexingStore implements IndexingStore {
     }
     return { title: detectedTitle, titleSource: 'detected' };
   }
+}
+
+/** The AI placed the lesson when its file was elsewhere: the folders were reorganized. */
+function aiPlacementOverruled(aiPlacedPath: string | null, relativePath: string): boolean {
+  return aiPlacedPath !== null && aiPlacedPath !== relativePath;
 }

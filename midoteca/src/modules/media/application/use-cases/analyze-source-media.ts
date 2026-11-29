@@ -77,7 +77,8 @@ export class AnalyzeSourceMedia {
   private async analyze(media: AnalyzableMedia): Promise<void> {
     const { store, hasher, prober } = this.deps;
     let durationMs = media.durationMs;
-    if (media.mediaType === 'video' && prober) {
+    // Vídeos e áudios: a duração vem do ffprobe (base da transcrição local).
+    if ((media.mediaType === 'video' || media.mediaType === 'audio') && prober) {
       const probed = await prober.probe(media.absolutePath).catch(() => ({ durationMs: null }));
       if (probed.durationMs) {
         durationMs = probed.durationMs;

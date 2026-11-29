@@ -641,3 +641,61 @@ describe('desktop API — anotações da aula e do PDF', () => {
     }
   });
 });
+
+describe('desktop API — áudios da aula', () => {
+  it('lista os áudios da aula, registra cada reprodução e entrega a transcrição', async () => {
+    const temp = createTempDatabase();
+    const library = createTempLibrary();
+    library.write('Curso/Módulo 1/01 - Introdução.mp4', 'v1');
+    library.write('Curso/Módulo 1/Introdução.mp3', 'a1');
+    const app = createMidoteca({ databaseFile: temp.file });
+    const api = createDesktopApi(app);
+    try {
+      const { DESKTOP_METHODS } = await import('../src/index');
+      expect(DESKTOP_METHODS).toEqual(
+        expect.arrayContaining(['audio.lesson.list', 'audio.plays.record', 'audio.transcript.get']),
+      );
+      const source = await app.sources.addSource({ rootPath: library.root });
+      await app.indexer.runScan({ sourceId: source.id });
+      const [course] = await app.courses.listBySource(source.id);
+      const [module] = await app.courses.listModules(course.id);
+      const [lesson] = await app.courses.listLessons(module.id);
+
+      const listed = unwrap<{ lessonAudios: { mediaFileId: string; title: string }[] }>(
+        await api.handle({ method: 'audio.lesson.list', params: { lessonId: lesson.id } }),
+      );
+      expect(listed.lessonAudios).toMatchObject([{ title: 'Introdução' }]);
+      const [audio] = listed.lessonAudios;
+
+      expect(
+        await api.handle({
+          method: 'audio.plays.record',
+          params: { mediaFileId: audio.mediaFileId },
+        }),
+      ).toEqual({ ok: true, data: { mediaFileId: audio.mediaFileId, playCount: 1 } });
+      expect(
+        await api.handle({
+          method: 'audio.transcript.get',
+          params: { mediaFileId: audio.mediaFileId },
+        }),
+      ).toEqual({
+        ok: true,
+        data: {
+          mediaFileId: audio.mediaFileId,
+          status: 'pending',
+          language: null,
+          originalLanguage: null,
+          languages: [],
+          cues: [],
+        },
+      });
+      expect(
+        await api.handle({ method: 'audio.plays.record', params: { mediaFileId: 'nao-existe' } }),
+      ).toMatchObject({ ok: false, error: { kind: 'not_found' } });
+    } finally {
+      app.close();
+      temp.cleanup();
+      library.cleanup();
+    }
+  });
+});

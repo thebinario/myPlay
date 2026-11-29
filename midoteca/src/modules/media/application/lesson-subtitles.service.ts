@@ -22,7 +22,9 @@ export interface LessonSubtitleLookup {
 }
 
 export interface TranscriptCues {
-  readCues(mediaFileId: string): Promise<Cue[]>;
+  readCues(mediaFileId: string, language?: string): Promise<Cue[]>;
+  /** Finished translations, by language code. */
+  languageInfo(mediaFileId: string): Promise<{ translations: Record<string, string> } | null>;
 }
 
 export interface LessonSubtitlesDependencies {
@@ -56,6 +58,24 @@ export class LessonSubtitlesService {
           generated: true,
           cues,
         });
+        const info = await this.deps.transcripts.languageInfo(sources.transcript.mediaFileId);
+        const translated = Object.entries(info?.translations ?? {})
+          .filter(([, status]) => status === 'done')
+          .map(([language]) => language)
+          .sort();
+        for (const language of translated) {
+          const translatedCues = await this.deps.transcripts.readCues(
+            sources.transcript.mediaFileId,
+            language,
+          );
+          if (translatedCues.length === 0) continue;
+          tracks.push({
+            id: `transcript:${sources.transcript.mediaFileId}:${language}`,
+            language,
+            generated: true,
+            cues: translatedCues,
+          });
+        }
       }
     }
     return tracks;

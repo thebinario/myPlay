@@ -15,6 +15,10 @@ import { migration0014StudyLibraryTracks } from './0014-study-library-tracks';
 import { migration0015CourseMethodology } from './0015-course-methodology';
 import { migration0016LessonNotes } from './0016-lesson-notes';
 import { migration0017DocumentAnnotations } from './0017-document-annotations';
+import { migration0018ModuleAudios } from './0018-module-audios';
+import { migration0019AiPlacement } from './0019-ai-placement';
+import { migration0020CourseFiles } from './0020-course-files';
+import { migration0021TranscriptLanguages } from './0021-transcript-languages';
 import type { Migration } from './types';
 
 /** Ordered, append-only list. Never reorder or renumber existing entries. */
@@ -36,4 +40,8 @@ export const MIGRATIONS: readonly Migration[] = [
   migration0015CourseMethodology,
   migration0016LessonNotes,
   migration0017DocumentAnnotations,
+  migration0018ModuleAudios,
+  migration0019AiPlacement,
+  migration0020CourseFiles,
+  migration0021TranscriptLanguages,
 ];

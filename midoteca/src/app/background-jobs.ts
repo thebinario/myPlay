@@ -11,6 +11,10 @@ import {
   type PlayabilityStore,
   MEDIA_ANALYZE_SOURCE_JOB,
   TranscribeSourceMedia,
+  TranslateSourceTranscripts,
+  languageCode,
+  type TranscriptTranslationStore,
+  type TranscriptTranslator,
   type AudioDecoder,
   type FileHasher,
   type FrameSampler,
@@ -34,6 +38,8 @@ import {
 } from '../modules/search';
 
 export const MEDIA_TRANSCRIBE_SOURCE_JOB = 'media.transcribe-source';
+/** Translation of finished transcripts to the app language (after transcription). */
+export const MEDIA_TRANSLATE_SOURCE_JOB = 'media.translate-source';
 /** Library-wide (not per source): cheap ffprobe pass over unchecked videos. */
 export const MEDIA_CHECK_PLAYABILITY_JOB = 'media.check-playability';
 
@@ -55,6 +61,8 @@ export interface TranscriptionTools {
   audio: AudioDecoder;
   transcriber: Transcriber;
   service: TranscriptionService;
+  /** Local AI translation of transcripts; omitted when no language model exists. */
+  translation?: { store: TranscriptTranslationStore; translator: TranscriptTranslator };
 }
 
 export interface BackgroundJobsDependencies {
@@ -138,8 +146,23 @@ export function createBackgroundJobs(deps: BackgroundJobsDependencies): JobRunne
         if (finished > 0) {
           await scheduleSourceJob(deps.jobs, SEARCH_EXTRACT_CONTENT_JOB, sourceId, -2);
         }
+        if (transcription.translation) {
+          await scheduleSourceJob(deps.jobs, MEDIA_TRANSLATE_SOURCE_JOB, sourceId, -6);
+        }
       }),
     );
+    const translation = transcription.translation;
+    if (translation) {
+      const translate = new TranslateSourceTranscripts(translation);
+      runner.register(
+        MEDIA_TRANSLATE_SOURCE_JOB,
+        perSource(MEDIA_TRANSLATE_SOURCE_JOB, async (sourceId, context) => {
+          if (!(await transcription.service.isEnabled())) return;
+          const target = languageCode(await transcription.service.language());
+          await translate.execute(sourceId, target, context);
+        }),
+      );
+    }
   }
 
   const inspector = deps.tools.inspector;

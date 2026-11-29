@@ -1,4 +1,6 @@
 import type { EventBus } from '../../domain/events';
+import { placeModuleAudios } from '../../domain/audio-placement';
+import { placeCourseFiles } from '../../domain/course-files';
 import { organize, type OrganizePlan } from '../../domain/organization';
 import type { IndexingStore, ManifestLoader } from '../../domain/ports';
 import type { DiscoveredFile } from '../../domain/types';
@@ -12,7 +14,7 @@ export interface ApplyOrganizationDependencies {
 
 /**
  * Rebuilds the logical course tree (collections → courses → sections → modules →
- * lessons → documents) from the discovered files and the optional
+ * lessons → documents, module audios) from the discovered files and the optional
  * `.midoteca/course.json` manifest, then links subtitle tracks. Everything is
  * written in a single transaction.
  */
@@ -43,6 +45,8 @@ export class ApplyOrganization {
 
     store.transaction(() => {
       const collectionIds = new Map<string, string>();
+      const moduleIds = new Map<string, string>();
+      const courseIds = new Map<string, string>();
       for (const collection of plan.collections) {
         const result = store.upsertCollection({
           sourceId,
@@ -67,12 +71,27 @@ export class ApplyOrganization {
           category: course.category,
           provider: course.provider,
         });
+        courseIds.set(course.relativePath, courseResult.id);
         this.deps.events.emit('course:organized', {
           courseId: courseResult.id,
           sourceId,
           relativePath: course.relativePath,
           created: courseResult.created,
         });
+
+        store.adoptMovedLessons(
+          courseResult.id,
+          course.sections.flatMap((section) =>
+            section.modules.flatMap((module) =>
+              module.lessons.map((lesson) => ({
+                relativePath: lesson.relativePath,
+                mediaFileIds: lesson.videos.flatMap(
+                  (video) => store.findMediaByPath(sourceId, video)?.id ?? [],
+                ),
+              })),
+            ),
+          ),
+        );
 
         for (const section of course.sections) {
           const sectionResult = store.upsertSection({
@@ -103,6 +122,7 @@ export class ApplyOrganization {
               manifestTitle: manifest?.modules?.[module.relativePath]?.title ?? null,
               sortOrder: module.order,
             });
+            moduleIds.set(module.relativePath, moduleResult.id);
 
             for (const lesson of module.lessons) {
               const lessonResult = store.upsertLesson({
@@ -140,6 +160,15 @@ export class ApplyOrganization {
           courseResult.id,
           course.sections.flatMap((section) => section.modules.map((m) => m.relativePath)),
         );
+        store.removeLessonsWithoutVideo(
+          courseResult.id,
+          course.sections.flatMap((section) =>
+            section.modules.flatMap((module) =>
+              module.lessons.map((lesson) => lesson.relativePath),
+            ),
+          ),
+        );
+        store.removeEmptyAiModules(courseResult.id);
 
         for (const document of course.documents) {
           const media = store.findMediaByPath(sourceId, document.relativePath);
@@ -171,8 +200,57 @@ export class ApplyOrganization {
         });
       }
 
+      this.linkModuleAudios(sourceId, discovered, moduleIds);
+      this.linkCourseFiles(sourceId, discovered, courseIds, moduleIds);
       this.deps.tracks.execute(sourceId, plan);
     });
+  }
+
+  /** Every unsupported file is listed in its module, or at course level. */
+  private linkCourseFiles(
+    sourceId: string,
+    discovered: readonly DiscoveredFile[],
+    courseIds: ReadonlyMap<string, string>,
+    moduleIds: ReadonlyMap<string, string>,
+  ): void {
+    const others = discovered.filter((file) => file.kind === 'other');
+    const links = placeCourseFiles(others, [...moduleIds.keys()], [...courseIds.keys()]).flatMap(
+      (placed) => {
+        const media = this.deps.store.findMediaByPath(sourceId, placed.relativePath);
+        const courseId = courseIds.get(placed.coursePath);
+        if (!media || !courseId) return [];
+        const moduleId =
+          placed.modulePath === null ? null : (moduleIds.get(placed.modulePath) ?? null);
+        return [
+          {
+            mediaFileId: media.id,
+            courseId,
+            moduleId,
+            fileName: placed.fileName,
+            extension: placed.extension,
+            sortOrder: placed.order,
+          },
+        ];
+      },
+    );
+    this.deps.store.replaceCourseFiles(sourceId, links);
+  }
+
+  /** Each audio goes to the module folder that contains it (rebuilt on every scan). */
+  private linkModuleAudios(
+    sourceId: string,
+    discovered: readonly DiscoveredFile[],
+    moduleIds: ReadonlyMap<string, string>,
+  ): void {
+    const audios = discovered.filter((file) => file.kind === 'audio');
+    const links = placeModuleAudios(audios, [...moduleIds.keys()]).flatMap((placed) => {
+      const media = this.deps.store.findMediaByPath(sourceId, placed.relativePath);
+      const moduleId = moduleIds.get(placed.modulePath);
+      return media && moduleId
+        ? [{ mediaFileId: media.id, moduleId, title: placed.title, sortOrder: placed.order }]
+        : [];
+    });
+    this.deps.store.replaceModuleAudios(sourceId, links);
   }
 }
 

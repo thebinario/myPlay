@@ -35,6 +35,8 @@ import { IpcNotebookRepository } from '@/modules/notebook/infrastructure/ipc/ipc
 import { NotebookProvider } from '@/modules/notebook/presentation/providers/NotebookProvider';
 import { IpcDocumentAnnotationsRepository } from '@/modules/documents/infrastructure/ipc/ipc-document-annotations.repository';
 import { AnnotationsProvider } from '@/modules/documents/presentation/providers/AnnotationsProvider';
+import { IpcLessonAudioRepository } from '@/modules/audio/infrastructure/ipc/ipc-lesson-audio.repository';
+import { LessonAudioProvider } from '@/modules/audio/presentation/providers/LessonAudioProvider';
 import { StudyProvider } from '@/modules/study/presentation/providers/StudyProvider';
 import '@/index.css';
 
@@ -81,6 +83,9 @@ const notebookRepository = runtimeBridge ? new IpcNotebookRepository(runtimeBrid
 const annotationsRepository = runtimeBridge
   ? new IpcDocumentAnnotationsRepository(runtimeBridge)
   : undefined;
+const lessonAudioRepository = runtimeBridge
+  ? new IpcLessonAudioRepository(runtimeBridge)
+  : undefined;
 const contentSearchRepository = runtimeBridge
   ? new IpcContentSearchRepository(runtimeBridge)
   : undefined;
@@ -107,7 +112,9 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
                           <StudyProvider repository={studyRepository}>
                             <NotebookProvider repository={notebookRepository}>
                               <AnnotationsProvider repository={annotationsRepository}>
-                                <App />
+                                <LessonAudioProvider repository={lessonAudioRepository}>
+                                  <App />
+                                </LessonAudioProvider>
                               </AnnotationsProvider>
                             </NotebookProvider>
                           </StudyProvider>

@@ -186,6 +186,18 @@ kernel compartilhado (`core/domain/subtitles.ts`) e o parser SRT/VTT em
 `platform/text/`, porque dois contextos os usam. Ver ADR
 [`adr/0009-local-ai-transcription.md`](adr/0009-local-ai-transcription.md).
 
+**Idioma e tradução.** `Transcriber.detectLanguage` (Whisper: um passo do
+decoder sobre os tokens de idioma) define o idioma falado; a regra pura
+`planTranscription` decide entre confirmar, retomar ou refazer uma transcrição
+existente, e `transcriptLanguages` decide quais idiomas são oferecidos (o
+original e o idioma do app quando diferente). A tradução é o caso de uso
+`TranslateSourceTranscripts` atrás da porta `TranscriptTranslator`
+(adapter `platform/ai/llm-transcript-translator.ts` sobre o `StructuredLlm`,
+JSON com uma tradução por frase), persistida por frase em
+`transcript_segment_translations` (migração 0021) com o tempo da frase
+original. O frontend só escolhe o idioma a mostrar (`audio.transcript.get`
+com `language`) e se a transcrição fica visível.
+
 **Exemplo aplicado — assistente (RAG).** O contexto `assistant` do núcleo só
 conhece portas (`ContextRetriever`, `LlmClient`); a recuperação híbrida
 (`RetrieveContext`, BM25 + vetores + RRF) vive em `search`, e os modelos locais
@@ -307,6 +319,10 @@ midoteca/src/
 │   │   │   ├── contracts.ts               # SourceProbe · ManifestLoader · FileScanner · ScanOptions
 │   │   │   ├── types.ts                   # DiscoveredFile · MediaKind · INDEXING_JOB_TYPES
 │   │   │   ├── events.ts · manifest.ts
+│   │   │   ├── audio-placement.ts         # áudio → módulo (pasta mais profunda)
+│   │   │   ├── course-files.ts            # arquivos sem suporte → módulo ou raiz do curso
+│   │   │   │                              #   (course_files, migração 0020; o read model do curso
+│   │   │   │                              #   expõe audioCount e otherFiles com supported=false)
 │   │   │   └── organization/              # regra pura (hoje organization.ts, 329 linhas)
 │   │   ├── application/
 │   │   │   ├── dependencies.ts
@@ -315,6 +331,10 @@ midoteca/src/
 │   │   │   └── services/                  # indexer.ts · resource-governor.ts
 │   │   └── infrastructure/                # indexing.store.sqlite.ts ·
 │   │                                      #   indexing.titles.sqlite.ts
+│   │                                      #   Regra: pastas > IA > nada. A IA marca suggested_by_ai /
+│   │                                      #   ai_placed_path (0019); se o arquivo muda de lugar, o
+│   │                                      #   reescaneamento segue as pastas e adota o id antigo da
+│   │                                      #   aula (adoptMovedLessons); movido pelo usuário = fixo.
 │   │
 │   ├── courses/
 │   │   ├── domain/                        # entities.ts · repositories.ts · organization/
@@ -369,6 +389,14 @@ midoteca/src/
 │   │                                      #   capture-file.store.fs.ts (sem sobrescrever) ·
 │   │                                      #   course-folder.locator.sqlite.ts · notes-file.store.fs.ts
 │   │                                      #   (escrita atômica do notas.md na pasta do curso)
+│   ├── audio/      # áudios dos módulos ao lado da aula: contador de reproduções + transcrição
+│   │   ├── domain/                        # lesson-audios.ts (áudio ↔ aula pelo nome, regras puras;
+│   │   │                                  #   aceita qualificadores como "AUDIO … Jake" no áudio) ·
+│   │   │                                  #   entities · ports (AudioCatalog, TranscriptCueSource)
+│   │   ├── application/                   # lesson-audio.service.ts (listForLesson · recordPlay · transcript)
+│   │   └── infrastructure/                # audio-catalog.sqlite.ts (module_audios + audio_listens, migração 0018)
+│   │                                      #   (o vínculo áudio → módulo é refeito pelo scan em indexing:
+│   │                                      #   domain/audio-placement.ts; o contador sobrevive ao reescanear)
 │   └── search/     domain/contracts.ts     # SearchRepository (reservado, Fase 2)
 │
 └── platform/                              # adapters de 2+ contextos
@@ -507,6 +535,17 @@ client/src/
 │   │       │                              #   useLessonNote · useLessonCapture
 │   │       ├── providers/NotebookProvider.tsx
 │   │       └── stories/                   # CourseNotebookPanel · LessonNotes .stories.tsx · notebook-fixtures.ts
+│   │
+│   ├── audio/                             # áudios do módulo abaixo do vídeo (player)
+│   │   ├── domain/lesson-audio.ts         # read models + LessonAudioRepository + activeCueIndex (apresentação)
+│   │   ├── infrastructure/ipc/            # ipc-lesson-audio.repository.ts (audio.*; + integração com o núcleo)
+│   │   └── presentation/
+│   │       ├── components/                # LessonAudioPanel (Desta aula | Do módulo) · LessonAudioPlayer
+│   │       │                              #   (Repetir + contador do núcleo) · AudioTranscript (frase ativa)
+│   │       ├── hooks/                     # useLessonAudios · useAudioTranscript · useAudioElement
+│   │       │                              #   (repetição manual para cada volta disparar ended e ser contada)
+│   │       ├── providers/LessonAudioProvider.tsx
+│   │       └── stories/                   # LessonAudioPanel.stories.tsx · audio-fixtures.ts
 │   │
 │   └── settings/presentation/views/SettingsView.tsx
 │

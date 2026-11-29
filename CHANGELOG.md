@@ -44,9 +44,53 @@ Todas as mudanças relevantes da Midoteca. Formato baseado em
   *Borracha* (5 cores) anotam cada página para fazer os exercícios. As
   anotações ficam no banco (migração 0017) e voltam ao reabrir; o arquivo PDF
   original nunca é alterado.
+- **Áudios dos módulos abaixo do vídeo:** arquivos de áudio (`.mp3`, `.m4a`,
+  `.aac`, `.wav`, `.ogg`, `.opus`, `.flac`) na pasta de um módulo (inclusive em
+  subpastas como `Áudios/`) passam a ser catalogados no módulo (migração 0018);
+  não viram aulas. A busca desce por todas as subpastas do módulo, mesmo quando
+  os materiais estão em pastas repetidas (`Materiais do Modulo 01/Materiais do
+  Módulo 01/Jack Hannaford 1/`). Abaixo do player aparecem primeiro os áudios
+  com o nome da aula (sem acentos, caixa nem numeração: `Introdução.mp3` → aula
+  `01 - Introdução`; também pelo código, ex. `M02V10`) e depois os gerais do
+  módulo (sem o nome de nenhuma aula). O áudio que traz o nome da aula mais um
+  qualificador (`AUDIO Jack Hannaford 01 Jake`) fica na aula certa e não é
+  repetido em todas as aulas do módulo.
+  - *Contador*: cada vez que o áudio é ouvido até o fim (cada volta, repetindo)
+    conta no núcleo e o total aparece ao lado ("Ouvido 3 vezes").
+  - *Repetir*: o áudio recomeça ao terminar, sem parar.
+  - *Transcrição*: o áudio entra na análise (duração) e na transcrição local
+    (Whisper), como os vídeos; abaixo do áudio aparecem as frases com o tempo,
+    a frase tocando fica destacada e clicar numa frase leva o áudio até ela.
+  - O protocolo de mídia do desktop declara o tipo dos arquivos de áudio. Os
+    arquivos de áudio nunca são alterados.
+- **Todos os arquivos das pastas do curso na listagem:** planilhas, .zip, .txt,
+  instaladores e qualquer outro arquivo das pastas e subpastas aparecem no fim
+  do módulo que os contém (ou do primeiro módulo, quando estão na raiz do
+  curso), com o tipo, o tamanho e o aviso *Sem suporte* (migração 0020). O
+  núcleo decide o que é suportado. Arquivos ocultos (`.midoteca`, `.DS_Store`),
+  `Thumbs.db`, `desktop.ini` e o `notas.md`/`capturas/` do caderno ficam de fora.
+- **Transcrição no idioma do áudio, com tradução para o português:** o Whisper
+  detecta o idioma falado nos primeiros 30 s e transcreve nele. Quando o
+  idioma não é o do app, a IA local (Qwen) traduz frase a frase para o
+  português, mantendo o tempo de cada frase (migração 0021; job *Tradução da
+  transcrição*, retomado de onde parou). No painel do áudio, botões alternam
+  entre o original (ex.: *Inglês (original)*) e *Português*, que mostra se a
+  tradução está na fila ou em andamento. Os vídeos ganham a legenda traduzida
+  como mais uma faixa.
+- **Ouvir só o áudio:** *Ocultar transcrição* esconde as frases (e a troca de
+  idioma); *Mostrar transcrição* traz de volta.
+- **Contagem de áudios no módulo:** o cabeçalho de cada módulo mostra quantos
+  áudios e quantos arquivos sem suporte ele tem, além de aulas e PDFs.
 
 ### Alterado
 
+- **A organização das pastas vence a da IA:** a organização sugerida pela IA e
+  aplicada continua valendo enquanto os arquivos não mudam de lugar; quando as
+  pastas são reorganizadas, o reescaneamento segue as pastas (migração 0019
+  marca o que foi organizado pela IA). As aulas movidas mantêm o mesmo
+  identificador, com progresso e notas; aulas que ficaram duplicadas por
+  versões anteriores são unidas à original, e módulos da IA vazios somem. O que
+  o usuário move à mão no editor continua fixo.
 - **Leitor de PDF responsivo:** a 100% a página ocupa a largura disponível do
   leitor (até 960px), em tela cheia ou no caderno ao lado da aula, e se ajusta ao
   redimensionar ou expandir/recolher o caderno; com zoom acima disso, rola na
@@ -68,6 +112,13 @@ Todas as mudanças relevantes da Midoteca. Formato baseado em
 
 ### Corrigido
 
+- **Áudio em inglês transcrito em português:** a transcrição usava sempre o
+  idioma configurado (português), e o Whisper então "traduzia" mal o áudio. As
+  transcrições antigas são conferidas uma vez: as que estão no idioma certo
+  ficam, as outras são refeitas no idioma falado e traduzidas.
+- **Arquivo renomeado de .mp4 para .m4a** passa a ser tratado como áudio (o
+  tipo segue a extensão a cada escaneamento); a aula antiga do arquivo sai da
+  lista, a não ser que tenha progresso ou nota.
 - **Vídeo .ts não convertido no Windows:** se o antivírus (ou o indexador)
   segurava por um instante o MP4 recém-gerado, a cópia para o cache falhava e
   o player recebia o MPEG-TS original. Agora a operação é repetida algumas

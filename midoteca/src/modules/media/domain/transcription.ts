@@ -56,6 +56,20 @@ export interface AudioDecoder {
 export interface Transcriber {
   readonly modelId: string;
   transcribe(audio: Float32Array, options: { language: string }): Promise<Cue[]>;
+  /**
+   * Spoken language of a window (ISO-639-1, e.g. `en`). Without it, the
+   * configured language is used (and old transcripts are not re-checked).
+   */
+  detectLanguage?(audio: Float32Array): Promise<string>;
+}
+
+/** Translates transcript phrases, keeping their order and count. */
+export interface TranscriptTranslator {
+  readonly modelId: string;
+  translate(
+    texts: readonly string[],
+    options: { from: string; to: string; signal?: AbortSignal },
+  ): Promise<string[]>;
 }
 
 /** Where a video stands in local transcription, as the catalog shows it. */
@@ -82,6 +96,88 @@ export interface TranscriptionCandidate {
   fingerprint: string;
   /** Checkpoint of an interrupted transcription, in ms. */
   processedMs: number;
+  /** Language of the existing transcript of this same file version, if any. */
+  previousLanguage: string | null;
+  /** True when that language was detected from the audio (not just configured). */
+  languageConfirmed: boolean;
+  /** The existing transcript of this file version is finished (only re-checked). */
+  transcribed: boolean;
+}
+
+/** What to do with a candidate once the spoken language is known. */
+export type TranscriptionPlan =
+  | { action: 'confirm'; language: string }
+  | { action: 'transcribe'; language: string; fromMs: number; confirmed: boolean };
+
+/**
+ * Pure rule: an existing transcript in the detected language is kept (only
+ * confirmed, or resumed); one in another language starts over. Without
+ * detection, the configured language is used as before.
+ */
+export function planTranscription(
+  candidate: Pick<
+    TranscriptionCandidate,
+    'processedMs' | 'previousLanguage' | 'languageConfirmed' | 'transcribed'
+  >,
+  detected: string | null,
+  configuredLanguage: string,
+): TranscriptionPlan {
+  if (candidate.languageConfirmed && candidate.previousLanguage) {
+    return {
+      action: 'transcribe',
+      language: candidate.previousLanguage,
+      fromMs: candidate.processedMs,
+      confirmed: true,
+    };
+  }
+  if (detected === null) {
+    return {
+      action: 'transcribe',
+      language: configuredLanguage,
+      fromMs: candidate.processedMs,
+      confirmed: false,
+    };
+  }
+  const sameLanguage =
+    candidate.previousLanguage !== null && languageCode(candidate.previousLanguage) === detected;
+  if (sameLanguage && candidate.transcribed) return { action: 'confirm', language: detected };
+  return {
+    action: 'transcribe',
+    language: detected,
+    fromMs: sameLanguage ? candidate.processedMs : 0,
+    confirmed: true,
+  };
+}
+
+export type TranscriptLanguageStatus = 'pending' | 'in_progress' | 'done' | 'failed';
+
+/** One language a transcript can be read in: the spoken one or a translation. */
+export interface TranscriptLanguage {
+  code: string;
+  original: boolean;
+  status: TranscriptLanguageStatus;
+}
+
+/**
+ * Languages offered for a transcript: the original (once detected) and the
+ * app language when it differs (translated by the local AI).
+ */
+export function transcriptLanguages(
+  original: { language: string; confirmed: boolean; status: TranscriptLanguageStatus } | null,
+  target: string,
+  translationStatus: TranscriptLanguageStatus | null,
+): TranscriptLanguage[] {
+  if (!original) return [];
+  const code = languageCode(original.language);
+  const languages: TranscriptLanguage[] = [{ code, original: true, status: original.status }];
+  if (original.confirmed && original.status === 'done' && code !== languageCode(target)) {
+    languages.push({
+      code: languageCode(target),
+      original: false,
+      status: translationStatus ?? 'pending',
+    });
+  }
+  return languages;
 }
 
 export interface TranscriptionStatus {
@@ -93,11 +189,29 @@ export interface TranscriptionStatus {
 
 /** Persistence of transcripts. Writes catalog rows only, never media files. */
 export interface TranscriptStore {
-  /** Videos with a known duration, without subtitles, not yet (fully) transcribed. */
-  listPending(sourceId: string, limit: number): Promise<TranscriptionCandidate[]>;
-  countPending(sourceId: string): Promise<number>;
-  /** Starts (or restarts, when the fingerprint changed) a transcript. */
-  begin(candidate: TranscriptionCandidate, model: string, language: string): Promise<number>;
+  /**
+   * Videos with a known duration, without subtitles, not yet (fully)
+   * transcribed. With `verify`, also finished transcripts whose language was
+   * never detected (re-checked once).
+   */
+  listPending(
+    sourceId: string,
+    limit: number,
+    options?: { verify?: boolean },
+  ): Promise<TranscriptionCandidate[]>;
+  countPending(sourceId: string, options?: { verify?: boolean }): Promise<number>;
+  /**
+   * Starts (or restarts, from `candidate.processedMs` = 0) a transcript; a
+   * restart drops its segments and translations.
+   */
+  begin(
+    candidate: TranscriptionCandidate,
+    model: string,
+    language: string,
+    confirmed?: boolean,
+  ): Promise<number>;
+  /** The finished transcript is in the detected language: keep it, marked confirmed. */
+  confirmLanguage(mediaFileId: string, language: string): Promise<void>;
   /** Appends a window's segments and advances the checkpoint atomically. */
   appendWindow(mediaFileId: string, segments: Cue[], processedMs: number): Promise<void>;
   complete(mediaFileId: string): Promise<void>;

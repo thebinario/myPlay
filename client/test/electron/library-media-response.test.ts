@@ -49,6 +49,29 @@ describe('createLibraryMediaResponse', () => {
     expect(partial.headers.get('access-control-allow-origin')).toBe('*');
   });
 
+  it('declara o tipo de mídia dos áudios dos módulos', async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'midoteca-media-'));
+    const types: Record<string, string> = {
+      '.mp3': 'audio/mpeg',
+      '.m4a': 'audio/mp4',
+      '.aac': 'audio/aac',
+      '.wav': 'audio/wav',
+      '.ogg': 'audio/ogg',
+      '.oga': 'audio/ogg',
+      '.opus': 'audio/ogg',
+      '.flac': 'audio/flac',
+    };
+    for (const [extension, type] of Object.entries(types)) {
+      const mediaPath = path.join(directory, `audio${extension}`);
+      await writeFile(mediaPath, '0123');
+      const response = await createLibraryMediaResponse(
+        mediaPath,
+        new Request(`midoteca-media://media/audio${extension}`),
+      );
+      expect(response.headers.get('content-type'), extension).toBe(type);
+    }
+  });
+
   it('declara o tipo de mídia correto para MP4 e MPEG-TS', async () => {
     directory = await mkdtemp(path.join(tmpdir(), 'midoteca-media-'));
     const mp4Path = path.join(directory, 'video.mp4');
