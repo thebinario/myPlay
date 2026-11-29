@@ -58,6 +58,18 @@ function courseTree(): CourseTree {
         relativePath: 'Modulo A',
         detectedTitle: 'Modulo A',
         titleSource: 'detected',
+        audioCount: 2,
+        otherFiles: [
+          {
+            mediaFileId: 'x1',
+            fileName: 'Planilha.xlsx',
+            extension: '.xlsx',
+            relativePath: 'Curso Real/Modulo A/Planilha.xlsx',
+            absolutePath: '/HD/Curso Real/Modulo A/Planilha.xlsx',
+            sizeBytes: 2048,
+            supported: false,
+          },
+        ],
         documents: [
           {
             id: 'd1',
@@ -98,6 +110,17 @@ function courseTree(): CourseTree {
       },
     ],
     sections: [],
+    otherFiles: [
+      {
+        mediaFileId: 'x2',
+        fileName: 'senha.txt',
+        extension: '.txt',
+        relativePath: 'Curso Real/senha.txt',
+        absolutePath: '/HD/Curso Real/senha.txt',
+        sizeBytes: 10,
+        supported: false,
+      },
+    ],
     documents: [
       {
         id: 'd2',
@@ -168,6 +191,24 @@ describe('mapCourseTree', () => {
     expect(course.modules[0].documents?.[0].fileUrl).toBe(
       'midoteca-media://media/%2FVolumes%2FHD%2FCurso%2Fapostila.pdf',
     );
+  });
+
+  it('leva ao módulo a contagem de áudios e os arquivos sem suporte do núcleo', () => {
+    const course = mapCourseTree(courseTree(), new Map(), new Map());
+
+    expect(course.modules[0].audioCount).toBe(2);
+    expect(course.modules[0].otherFiles).toEqual([
+      {
+        id: 'x1',
+        fileName: 'Planilha.xlsx',
+        extension: '.xlsx',
+        sizeBytes: 2048,
+        supported: false,
+      },
+    ]);
+    expect(course.otherFiles).toEqual([
+      { id: 'x2', fileName: 'senha.txt', extension: '.txt', sizeBytes: 10, supported: false },
+    ]);
   });
 
   it('marca aula como indisponível quando o arquivo físico sumiu', () => {

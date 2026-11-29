@@ -21,6 +21,8 @@ export interface CourseTree {
   /** Completion percentage across the course lessons and linked library PDFs. */
   completionPercentage: number;
   documents: CourseTreeDocument[];
+  /** Files outside every module that the app does not open. */
+  otherFiles: CourseTreeFile[];
   /** Flat projection of every module (legacy consumers keep working). */
   modules: CourseTreeModule[];
   /** Modules grouped by section, when the course is organized into sections. */
@@ -29,6 +31,10 @@ export interface CourseTree {
 
 export type CourseTreeModule = CourseModule & {
   documents: CourseTreeDocument[];
+  /** Audio files of the module (shown with the lessons, see the audio module). */
+  audioCount: number;
+  /** Files of the module folder the app does not open (listed as unsupported). */
+  otherFiles: CourseTreeFile[];
   lessons: Array<
     Lesson & {
       media: LessonMedia[];
@@ -42,6 +48,19 @@ export type CourseTreeModule = CourseModule & {
     }
   >;
 };
+
+/** A file found in the course folders that the app cannot open. */
+export interface CourseTreeFile {
+  mediaFileId: string;
+  fileName: string;
+  /** Lower-case, with the dot; empty when the file has none. */
+  extension: string;
+  relativePath: string;
+  absolutePath: string;
+  sizeBytes: number | null;
+  /** Always false today: the core decides what the app supports. */
+  supported: boolean;
+}
 
 export interface WatchedElsewhere {
   lessonId: string;

@@ -5,18 +5,26 @@ const { Readable } = require('node:stream');
 const path = require('node:path');
 
 const CONTENT_TYPES = {
+  '.aac': 'audio/aac',
   '.avi': 'video/x-msvideo',
+  '.flac': 'audio/flac',
+  '.m4a': 'audio/mp4',
   '.m4v': 'video/x-m4v',
   '.mkv': 'video/x-matroska',
   '.mov': 'video/quicktime',
+  '.mp3': 'audio/mpeg',
   '.mp4': 'video/mp4',
   '.mpeg': 'video/mpeg',
   '.mpg': 'video/mpeg',
+  '.oga': 'audio/ogg',
+  '.ogg': 'audio/ogg',
   '.ogv': 'video/ogg',
+  '.opus': 'audio/ogg',
   '.pdf': 'application/pdf',
   '.srt': 'text/plain; charset=utf-8',
   '.ts': 'video/mp2t',
   '.vtt': 'text/vtt; charset=utf-8',
+  '.wav': 'audio/wav',
   '.webm': 'video/webm',
   '.wmv': 'video/x-ms-wmv',
 };

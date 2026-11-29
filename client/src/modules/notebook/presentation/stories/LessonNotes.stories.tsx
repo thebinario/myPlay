@@ -125,6 +125,32 @@ export const CourseNotes: Story = {
   },
 };
 
+/** Notas › Curso visualizado: as seções das aulas aparecem sem os marcadores. */
+export const CourseNotesWithLessonSections: Story = {
+  args: {
+    notes: [
+      '# Web Hacking',
+      '',
+      '### XSS refletido no parâmetro de busca',
+      '<!-- midoteca:aula:les-1 -->',
+      '- O parâmetro `q` volta sem escape',
+      '<!-- /midoteca:aula:les-1 -->',
+      '',
+    ].join('\n'),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('textbox', { name: 'Anotações da aula' });
+    await userEvent.click(canvas.getByRole('button', { name: 'Curso' }));
+    await canvas.findByRole('textbox', { name: 'Notas em Markdown' });
+    await userEvent.click(canvas.getByRole('button', { name: 'Visualizar' }));
+    await expect(
+      await canvas.findByRole('heading', { name: 'XSS refletido no parâmetro de busca' }),
+    ).toBeInTheDocument();
+    await expect(canvasElement.textContent).not.toContain('midoteca:aula');
+  },
+};
+
 /** Histórico: as notas das outras aulas do curso, na ordem do curso. */
 export const History: Story = {
   play: async ({ canvasElement }) => {

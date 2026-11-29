@@ -52,6 +52,16 @@ export interface Lesson {
   transcriptionError?: string | null;
 }
 
+/** Arquivo das pastas do curso que a Midoteca não abre (o núcleo decide). */
+export interface CourseFile {
+  id: string;
+  fileName: string;
+  /** Minúscula, com o ponto; vazia quando o arquivo não tem extensão. */
+  extension: string;
+  sizeBytes: number | null;
+  supported: boolean;
+}
+
 export interface CourseModule {
   id: string;
   courseId: string;
@@ -59,6 +69,10 @@ export interface CourseModule {
   order: number;
   lessons: Lesson[];
   documents?: Document[];
+  /** Áudios do módulo (contados pelo núcleo). */
+  audioCount?: number;
+  /** Arquivos do módulo sem suporte, listados para o usuário saber que existem. */
+  otherFiles?: CourseFile[];
   /** Seção à qual o módulo pertence, quando o curso usa `sections`. */
   sectionId?: string;
 }
@@ -94,6 +108,8 @@ export interface Course {
   totalDuration: number; // segundos
   pdfCount?: number;
   documents?: Document[];
+  /** Arquivos sem suporte fora dos módulos (na raiz do curso). */
+  otherFiles?: CourseFile[];
   progress: number; // 0-100
   /**
    * Projeção plana dos módulos para consumidores legados. Quando o curso tem

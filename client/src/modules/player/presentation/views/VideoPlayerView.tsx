@@ -6,6 +6,7 @@ import { PlayerSurface } from '@/modules/player/presentation/components/PlayerSu
 import { CourseNotebookPanel } from '@/modules/notebook/presentation/components/CourseNotebookPanel';
 import { useNotebookRepository } from '@/modules/notebook/presentation/providers/NotebookProvider';
 import { captureVideoFrame } from '@/modules/player/infrastructure/video-frame-capture';
+import { LessonAudioPanel } from '@/modules/audio/presentation/components/LessonAudioPanel';
 
 interface VideoPlayerViewProps {
   course: Course;
@@ -19,7 +20,6 @@ interface VideoPlayerViewProps {
   autoPlay?: boolean;
   /** Reporta o estado de reprodução atual (usado pelo mini player). */
   onProgress?: (snapshot: { currentTime: number; isPlaying: boolean }) => void;
-  /** Abre um PDF do módulo no leitor (aba PDFs do caderno). */
   /** Leitor de PDF mostrado na aba PDFs do caderno (composição no app). */
   renderDocument?: (document: Document, onClose: () => void) => React.ReactNode;
 }
@@ -171,17 +171,31 @@ export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
 
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
         <div
+          data-testid="player-stage"
           style={{
             flex: 1,
             minWidth: 0,
             display: 'flex',
+            flexDirection: 'column',
             alignItems: 'center',
-            justifyContent: 'center',
             padding: '24px',
-            overflow: 'hidden',
+            overflowX: 'hidden',
+            overflowY: 'auto',
           }}
         >
-          <PlayerSurface player={player} />
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '1060px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+              margin: 'auto 0',
+            }}
+          >
+            <PlayerSurface player={player} />
+            <LessonAudioPanel key={player.currentLesson.id} lessonId={player.currentLesson.id} />
+          </div>
         </div>
         {showNotebook && (
           <div

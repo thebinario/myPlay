@@ -15,6 +15,20 @@ export class IpcNotebookRepository implements NotebookRepository {
 
   constructor(private readonly bridge: MidotecaBridge) {}
 
+  /**
+   * As notas da aula e o notas.md se espelham no núcleo: uma leitura disparada
+   * logo depois de um salvamento (ex.: trocar de "Esta aula" para "Curso") precisa
+   * ver o que foi salvo. As chamadas de notas rodam na ordem em que foram feitas.
+   */
+  private notesQueue: Promise<unknown> = Promise.resolve();
+
+  private inOrder<T>(method: Parameters<MidotecaBridge['invoke']>[0], params: unknown): Promise<T> {
+    const run = () => this.bridge.invoke(method, params as never) as Promise<T>;
+    const result = this.notesQueue.then(run, run);
+    this.notesQueue = result.catch(() => undefined);
+    return result;
+  }
+
   async listMethodology(courseId: string): Promise<MethodologyItemView[]> {
     const items: MethodologyItemView[] = await this.bridge.invoke('notebook.methodology.list', {
       courseId,
@@ -43,40 +57,29 @@ export class IpcNotebookRepository implements NotebookRepository {
   }
 
   async getNotes(courseId: string): Promise<CourseNotesView> {
-    const notes: CourseNotesView = await this.bridge.invoke('notebook.notes.get', { courseId });
-    return notes;
+    return this.inOrder<CourseNotesView>('notebook.notes.get', { courseId });
   }
 
   async saveNotes(courseId: string, markdown: string): Promise<CourseNotesView> {
-    const notes: CourseNotesView = await this.bridge.invoke('notebook.notes.save', {
-      courseId,
-      markdown,
-    });
-    return notes;
+    return this.inOrder<CourseNotesView>('notebook.notes.save', { courseId, markdown });
   }
 
   async getLessonNote(lessonId: string): Promise<LessonNoteView> {
-    const note: LessonNoteView = await this.bridge.invoke('notebook.lessonNotes.get', { lessonId });
-    return note;
+    return this.inOrder<LessonNoteView>('notebook.lessonNotes.get', { lessonId });
   }
 
   async saveLessonNote(lessonId: string, markdown: string): Promise<LessonNoteView> {
-    const note: LessonNoteView = await this.bridge.invoke('notebook.lessonNotes.save', {
-      lessonId,
-      markdown,
-    });
-    return note;
+    return this.inOrder<LessonNoteView>('notebook.lessonNotes.save', { lessonId, markdown });
   }
 
   async lessonNotesHistory(
     courseId: string,
     excludeLessonId?: string | null,
   ): Promise<LessonNoteHistoryEntryView[]> {
-    const entries: LessonNoteHistoryEntryView[] = await this.bridge.invoke(
-      'notebook.lessonNotes.history',
-      { courseId, excludeLessonId: excludeLessonId ?? null },
-    );
-    return entries;
+    return this.inOrder<LessonNoteHistoryEntryView[]>('notebook.lessonNotes.history', {
+      courseId,
+      excludeLessonId: excludeLessonId ?? null,
+    });
   }
 
   async saveLessonCapture(

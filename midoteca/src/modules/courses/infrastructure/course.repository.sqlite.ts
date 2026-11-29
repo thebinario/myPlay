@@ -37,7 +37,7 @@ import type {
   CourseTreeSection,
   LessonMoveResult,
 } from '../domain/ports';
-import type { CourseTreeDocument } from '../domain/ports';
+import type { CourseTreeDocument, CourseTreeFile } from '../domain/ports';
 import type { SqliteDatabase } from '../../../platform/persistence/sqlite/database';
 import { mapSqliteError } from '../../../platform/persistence/sqlite/errors';
 
@@ -610,8 +610,10 @@ export class SqliteCourseRepository implements CourseRepository {
       );
       plan.sourceRemaining.forEach((id, index) => reorder.run(index, id));
 
+      // Moved by the user: no longer an AI placement (the user's choice holds).
       const move = this.db.prepare(
-        `UPDATE lessons SET module_id = ?, sort_order = ?, sort_source = 'manual' WHERE id = ?`,
+        `UPDATE lessons SET module_id = ?, sort_order = ?, sort_source = 'manual', ai_placed_path = NULL
+          WHERE id = ?`,
       );
       plan.targetOrder.forEach((id, index) => {
         if (id === lesson.id) move.run(target.id, index, id);
@@ -649,8 +651,12 @@ export class SqliteCourseRepository implements CourseRepository {
         `UPDATE course_modules SET title = ?, title_source = ?, sort_order = ?, sort_source = 'manual'
          WHERE id = ?`,
       );
+      // A lesson the user moved to another module is no longer an AI placement.
       const updateLesson = this.db.prepare(
-        `UPDATE lessons SET module_id = ?, sort_order = ?, sort_source = 'manual' WHERE id = ?`,
+        `UPDATE lessons
+            SET ai_placed_path = CASE WHEN module_id = ? THEN ai_placed_path ELSE NULL END,
+                module_id = ?, sort_order = ?, sort_source = 'manual'
+          WHERE id = ?`,
       );
       const updateLessonTitle = this.db.prepare(
         `UPDATE lessons SET title = ?, title_source = 'manual' WHERE id = ? AND module_id = ?`,
@@ -666,7 +672,7 @@ export class SqliteCourseRepository implements CourseRepository {
         updateModule.run(title, titleSource, moduleIndex, module.id);
 
         module.lessonIds.forEach((lessonId, lessonIndex) => {
-          updateLesson.run(module.id, lessonIndex, lessonId);
+          updateLesson.run(module.id, module.id, lessonIndex, lessonId);
         });
         module.lessonTitles?.forEach(({ lessonId, title }) => {
           if (!module.lessonIds.includes(lessonId)) {
@@ -745,6 +751,9 @@ export class SqliteCourseRepository implements CourseRepository {
     );
     const elsewhereStmt = this.db.prepare(WATCHED_ELSEWHERE_SQL);
     const courseDocuments = this.readTreeDocuments('dl.course_id', courseId);
+    const audioCountStmt = this.db.prepare(
+      `SELECT COUNT(*) AS count FROM module_audios WHERE module_id = ?`,
+    );
 
     const modules: CourseTreeModule[] = moduleRows.map((moduleRow) => {
       const documents = this.readTreeDocuments('dl.module_id', moduleRow.id);
@@ -755,7 +764,9 @@ export class SqliteCourseRepository implements CourseRepository {
           ...readWatchState(lessonRow.id, watchedStmt, elsewhereStmt),
         }),
       );
-      return { ...mapModule(moduleRow), documents, lessons };
+      const { count: audioCount } = audioCountStmt.get(moduleRow.id) as { count: number };
+      const otherFiles = this.readTreeFiles(courseId, moduleRow.id);
+      return { ...mapModule(moduleRow), documents, lessons, audioCount, otherFiles };
     });
 
     const sectionRows = this.readSectionRows(courseId);
@@ -771,9 +782,40 @@ export class SqliteCourseRepository implements CourseRepository {
       pdfCount: metrics.pdfCount,
       completionPercentage: this.readCourseCompletionPercentage(courseId),
       documents: courseDocuments,
+      otherFiles: this.readTreeFiles(courseId, null),
       modules,
       sections,
     };
+  }
+
+  /** Unsupported files of a module (or of the course level when moduleId is null). */
+  private readTreeFiles(courseId: string, moduleId: string | null): CourseTreeFile[] {
+    const rows = this.db
+      .prepare(
+        `SELECT cf.media_file_id, cf.file_name, cf.extension, mf.relative_path, mf.file_size, s.root_path
+           FROM course_files cf
+           JOIN media_files mf ON mf.id = cf.media_file_id
+           JOIN library_sources s ON s.id = mf.source_id
+          WHERE cf.course_id = ? AND cf.module_id IS ? AND mf.availability = 'available'
+          ORDER BY cf.sort_order`,
+      )
+      .all(courseId, moduleId) as Array<{
+      media_file_id: string;
+      file_name: string;
+      extension: string;
+      relative_path: string;
+      file_size: number | null;
+      root_path: string;
+    }>;
+    return rows.map((row) => ({
+      mediaFileId: row.media_file_id,
+      fileName: row.file_name,
+      extension: row.extension,
+      relativePath: row.relative_path,
+      absolutePath: joinSourcePath(row.root_path, row.relative_path),
+      sizeBytes: row.file_size,
+      supported: false,
+    }));
   }
 
   private readCourseCompletionPercentage(courseId: string): number {
@@ -943,4 +985,8 @@ export class SqliteCourseRepository implements CourseRepository {
       .get(parentId) as { next: number };
     return row.next;
   }
+}
+
+function joinSourcePath(root: string, relative: string): string {
+  return /[\\/]$/.test(root) ? `${root}${relative}` : `${root}/${relative}`;
 }

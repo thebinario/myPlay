@@ -26,6 +26,7 @@ import type {
   UpdateMethodologyItemInput,
 } from '../../modules/notebook';
 import type { IndexSummary, LibraryEvent } from '../../modules/indexing';
+import type { AudioPlayCount, AudioTranscript, LessonAudios } from '../../modules/audio';
 import type {
   CourseSummary,
   CatalogSearchFilter,
@@ -160,6 +161,9 @@ export const DESKTOP_METHODS = [
   'documents.annotations.list',
   'documents.annotations.save',
   'documents.annotations.remove',
+  'audio.lesson.list',
+  'audio.plays.record',
+  'audio.transcript.get',
 ] as const;
 
 export type DesktopMethod = (typeof DESKTOP_METHODS)[number];
@@ -268,6 +272,12 @@ export interface DesktopParams {
   /** Creates, or updates when `id` is given. */
   'documents.annotations.save': SaveAnnotationInput;
   'documents.annotations.remove': { annotationId: string };
+  /** Audios of the lesson's module: named after the lesson, and general ones. */
+  'audio.lesson.list': { lessonId: string };
+  /** One complete play of the audio (loops included). */
+  'audio.plays.record': { mediaFileId: string };
+  /** `language` omitted = the spoken language; otherwise its translation. */
+  'audio.transcript.get': { mediaFileId: string; language?: string };
 }
 
 /** Response payload per method. */
@@ -347,6 +357,9 @@ export interface DesktopResults {
   'documents.annotations.list': DocumentAnnotation[];
   'documents.annotations.save': DocumentAnnotation;
   'documents.annotations.remove': null;
+  'audio.lesson.list': LessonAudios;
+  'audio.plays.record': AudioPlayCount;
+  'audio.transcript.get': AudioTranscript;
 }
 
 /** Domain error kind, so the renderer can react without string matching. */

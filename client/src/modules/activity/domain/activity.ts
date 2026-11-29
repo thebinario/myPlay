@@ -10,6 +10,7 @@ export type ActivityKindView =
   | 'content-extraction'
   | 'embeddings'
   | 'course-organization'
+  | 'translation'
   | 'other';
 
 export interface ActivityItemView {

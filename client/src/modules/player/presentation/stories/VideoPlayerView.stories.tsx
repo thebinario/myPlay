@@ -9,6 +9,8 @@ import {
   sampleMethodology,
   sampleNotes,
 } from '@/modules/notebook/presentation/stories/notebook-fixtures';
+import { LessonAudioProvider } from '@/modules/audio/presentation/providers/LessonAudioProvider';
+import { createFakeLessonAudioRepository } from '@/modules/audio/presentation/stories/audio-fixtures';
 
 const mockCourse: Course = {
   id: 'course-react-desktop',
@@ -331,5 +333,29 @@ export const WithCourseNotebook: Story = {
     await expect(await canvas.findByText('Assistir a aula sem pausar')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Caderno' }));
     await expect(canvas.queryByRole('complementary', { name: 'Caderno do curso' })).toBeNull();
+  },
+};
+
+/** Áudios do módulo abaixo do vídeo: o da aula, os gerais, contador e transcrição. */
+export const WithLessonAudios: Story = {
+  args: { ...baseArgs },
+  decorators: [
+    (Story) => (
+      <LessonAudioProvider repository={createFakeLessonAudioRepository()}>
+        <div style={{ height: '100vh' }}>
+          <Story />
+        </div>
+      </LessonAudioProvider>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const section = await canvas.findByRole('region', { name: 'Áudios da aula' });
+    await expect(within(section).getByTestId('audio-play-count')).toHaveTextContent(
+      'Ouvido 3 vezes',
+    );
+    await expect(
+      await within(section).findByRole('list', { name: 'Transcrição do áudio' }),
+    ).toBeInTheDocument();
   },
 };

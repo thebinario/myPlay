@@ -18,9 +18,9 @@ describe('database initialization and migrations', () => {
     try {
       expect(app.migration).not.toBeNull();
       expect(app.migration?.applied).toEqual([
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
       ]);
-      expect(app.migration?.currentVersion).toBe(17);
+      expect(app.migration?.currentVersion).toBe(21);
     } finally {
       app.close();
     }
@@ -33,7 +33,7 @@ describe('database initialization and migrations', () => {
     const second = createMidoteca({ databaseFile: temp.file });
     try {
       expect(second.migration?.applied).toEqual([]);
-      expect(second.migration?.currentVersion).toBe(17);
+      expect(second.migration?.currentVersion).toBe(21);
     } finally {
       second.close();
     }
@@ -79,6 +79,10 @@ describe('database initialization and migrations', () => {
         { id: 15, name: '0015-course-methodology' },
         { id: 16, name: '0016-lesson-notes' },
         { id: 17, name: '0017-document-annotations' },
+        { id: 18, name: '0018-module-audios' },
+        { id: 19, name: '0019-ai-placement' },
+        { id: 20, name: '0020-course-files' },
+        { id: 21, name: '0021-transcript-languages' },
       ]);
     } finally {
       app.close();

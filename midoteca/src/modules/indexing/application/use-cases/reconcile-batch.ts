@@ -40,6 +40,8 @@ export class ReconcileBatch {
             fileSize: file.size,
             modifiedAt: file.modifiedAt,
             runToken,
+            // The extension decides the kind (fixes rows moved by older versions).
+            mediaType: mediaKindToType(file.kind),
           });
           if (changed) {
             store.invalidateAnalysis(existing.id);
@@ -62,6 +64,7 @@ export class ReconcileBatch {
             fileSize: file.size,
             modifiedAt: file.modifiedAt,
             runToken,
+            mediaType: mediaKindToType(file.kind),
           });
           summary.moved += 1;
           updatedEvents.push({

@@ -3,6 +3,7 @@ import type {
   Course,
   CourseModule,
   CourseSection,
+  CourseFile,
   Document,
   Lesson,
   Movie,
@@ -71,6 +72,16 @@ export function mapStandaloneVideo(
   };
 }
 
+function mapCourseFile(file: CourseTree['otherFiles'][number]): CourseFile {
+  return {
+    id: file.mediaFileId,
+    fileName: file.fileName,
+    extension: file.extension,
+    sizeBytes: file.sizeBytes,
+    supported: file.supported,
+  };
+}
+
 /** Projects a fully materialized kernel course tree onto the UI `Course`. */
 export function mapCourseTree(
   tree: CourseTree,
@@ -86,6 +97,8 @@ export function mapCourseTree(
     documents: module.documents.map((document) =>
       mapTreeDocument(document, mediaById, sourceRootById),
     ),
+    audioCount: module.audioCount,
+    otherFiles: (module.otherFiles ?? []).map(mapCourseFile),
     lessons: [...module.lessons]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((lesson): Lesson => {
@@ -151,6 +164,7 @@ export function mapCourseTree(
     documents: tree.documents.map((document) =>
       mapTreeDocument(document, mediaById, sourceRootById),
     ),
+    otherFiles: (tree.otherFiles ?? []).map(mapCourseFile),
     progress: tree.completionPercentage,
     modules,
     sections: sections.length > 0 ? sections : undefined,

@@ -1,7 +1,7 @@
 import type { MediaType } from '../../../core/domain/media-type';
 
 /** Coarse classification performed during discovery. */
-export type MediaKind = 'video' | 'pdf' | 'subtitle';
+export type MediaKind = 'video' | 'pdf' | 'subtitle' | 'audio' | 'other';
 
 export interface DiscoveredFile {
   absolutePath: string;
@@ -53,5 +53,9 @@ export function mediaKindToType(kind: MediaKind): MediaType {
       return 'pdf';
     case 'subtitle':
       return 'subtitle';
+    case 'audio':
+      return 'audio';
+    case 'other':
+      return 'other';
   }
 }

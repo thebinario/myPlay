@@ -4,20 +4,29 @@ import type { DesktopMethod, DesktopParams } from './contract';
 
 type NotebookMethod = Extract<
   DesktopMethod,
-  `notebook.${string}` | `documents.annotations.${string}`
+  `notebook.${string}` | `documents.annotations.${string}` | `audio.${string}`
 >;
 
 /**
  * Thin translation of the `notebook.*` (course and lesson notes, captures) and
- * `documents.annotations.*` (PDF annotations) RPC methods.
+ * `documents.annotations.*` (PDF annotations) and `audio.*` (module audios
+ * beside the lesson) RPC methods.
  */
 export async function dispatchNotebook(
   midoteca: Midoteca,
   method: DesktopMethod,
   params: unknown,
 ): Promise<unknown> {
-  const { notebook, annotations } = midoteca;
+  const { notebook, annotations, audio } = midoteca;
   switch (method as NotebookMethod) {
+    case 'audio.lesson.list':
+      return audio.listForLesson((params as DesktopParams['audio.lesson.list'])?.lessonId);
+    case 'audio.plays.record':
+      return audio.recordPlay((params as DesktopParams['audio.plays.record'])?.mediaFileId);
+    case 'audio.transcript.get': {
+      const input = params as DesktopParams['audio.transcript.get'];
+      return audio.transcript(input?.mediaFileId, input?.language);
+    }
     case 'notebook.methodology.list':
       return notebook.listMethodology(
         (params as DesktopParams['notebook.methodology.list'])?.courseId,

@@ -128,6 +128,8 @@ export class CourseNotebookService {
       throw new ValidationError('A pasta deste curso não está acessível para salvar as notas');
     }
     const file = await this.deps.notes.write(folder, COURSE_NOTES_FILE, markdown);
+    // As seções das aulas editadas aqui atualizam as notas daquelas aulas.
+    await this.lessonNotes.syncFromCourseNotes(input.courseId, file);
     return notesView(input.courseId, folder, file);
   }
 

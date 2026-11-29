@@ -44,7 +44,7 @@ export class SqliteMediaAnalysisStore implements MediaAnalysisStore {
       .prepare(
         `${ANALYZABLE_SELECT}
          WHERE mf.source_id = ? AND mf.analyzed_at IS NULL
-           AND mf.availability = 'available' AND mf.media_type IN ('video', 'pdf')
+           AND mf.availability = 'available' AND mf.media_type IN ('video', 'audio', 'pdf')
          ORDER BY mf.relative_path
          LIMIT ?`,
       )
@@ -57,7 +57,7 @@ export class SqliteMediaAnalysisStore implements MediaAnalysisStore {
       .prepare(
         `SELECT COUNT(*) AS count FROM media_files mf
          WHERE mf.source_id = ? AND mf.analyzed_at IS NULL
-           AND mf.availability = 'available' AND mf.media_type IN ('video', 'pdf')`,
+           AND mf.availability = 'available' AND mf.media_type IN ('video', 'audio', 'pdf')`,
       )
       .get(sourceId) as { count: number };
     return row.count;
@@ -149,7 +149,7 @@ export class SqliteMediaAnalysisStore implements MediaAnalysisStore {
            SUM(CASE WHEN analyzed_at IS NOT NULL AND analysis_error IS NULL THEN 1 ELSE 0 END) AS analyzed,
            SUM(CASE WHEN analysis_error IS NOT NULL THEN 1 ELSE 0 END) AS failed
          FROM media_files
-         WHERE availability = 'available' AND media_type IN ('video', 'pdf')`,
+         WHERE availability = 'available' AND media_type IN ('video', 'audio', 'pdf')`,
       )
       .get() as { pending: number | null; analyzed: number | null; failed: number | null };
     return { pending: row.pending ?? 0, analyzed: row.analyzed ?? 0, failed: row.failed ?? 0 };

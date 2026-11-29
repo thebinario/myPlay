@@ -1,10 +1,13 @@
 import { fileNameOf, fileStemOf } from '../../../../core/file-name';
 import {
+  TRANSCRIPTION_WINDOW_MS,
+  planTranscription,
   shiftSegments,
   transcriptionWindows,
   type AudioDecoder,
   type Transcriber,
   type TranscriptStore,
+  type TranscriptionCandidate,
 } from '../../domain/transcription';
 
 export interface TranscribeSourceMediaDependencies {
@@ -34,7 +37,10 @@ const BATCH_SIZE = 5;
  * Transcribes, window by window, the videos of a source that have no subtitle.
  * Each window is persisted with its checkpoint, so an interruption resumes at
  * the last finished window. Identical copies (same sha256) reuse a finished
- * transcript instead of spending CPU again. Media files are only read.
+ * transcript instead of spending CPU again. The spoken language is detected
+ * from the first window (when the transcriber can); an older transcript in
+ * another language is redone, one in the right language is only confirmed.
+ * `language` is the fallback when there is no detection. Media files are only read.
  */
 export class TranscribeSourceMedia {
   constructor(private readonly deps: TranscribeSourceMediaDependencies) {}
@@ -42,9 +48,10 @@ export class TranscribeSourceMedia {
   async execute(sourceId: string, language: string, pacing: TranscriptionPacing): Promise<number> {
     const { store, audio, transcriber } = this.deps;
     let transcribed = 0;
-    const total = await store.countPending(sourceId);
+    const verify = typeof transcriber.detectLanguage === 'function';
+    const total = await store.countPending(sourceId, { verify });
     for (;;) {
-      const batch = await store.listPending(sourceId, BATCH_SIZE);
+      const batch = await store.listPending(sourceId, BATCH_SIZE, { verify });
       if (batch.length === 0) {
         pacing.reportProgress?.({
           done: transcribed,
@@ -62,7 +69,7 @@ export class TranscribeSourceMedia {
         });
 
         const twin =
-          candidate.processedMs === 0
+          candidate.processedMs === 0 && !candidate.transcribed
             ? await store.findTranscribedTwin(candidate.mediaFileId)
             : null;
         const report = (outcome: 'completed' | 'failed', error?: string) =>
@@ -79,8 +86,19 @@ export class TranscribeSourceMedia {
           continue;
         }
 
-        const startMs = await store.begin(candidate, transcriber.modelId, language);
         try {
+          const detected = await this.detect(candidate, pacing);
+          const plan = planTranscription(candidate, detected, language);
+          if (plan.action === 'confirm') {
+            await store.confirmLanguage(candidate.mediaFileId, plan.language);
+            continue;
+          }
+          const startMs = await store.begin(
+            { ...candidate, processedMs: plan.fromMs },
+            transcriber.modelId,
+            plan.language,
+            plan.confirmed,
+          );
           for (const window of transcriptionWindows(candidate.durationMs, startMs)) {
             if (pacing.signal?.aborted) return transcribed;
             await pacing.waitForIdle();
@@ -89,7 +107,7 @@ export class TranscribeSourceMedia {
               window.offsetMs,
               window.lengthMs,
             );
-            const segments = await transcriber.transcribe(samples, { language });
+            const segments = await transcriber.transcribe(samples, { language: plan.language });
             await store.appendWindow(
               candidate.mediaFileId,
               shiftSegments(segments, window.offsetMs, window.lengthMs),
@@ -109,5 +127,21 @@ export class TranscribeSourceMedia {
         report('completed');
       }
     }
+  }
+
+  /** Spoken language from the first window; null when the transcriber cannot tell. */
+  private async detect(
+    candidate: TranscriptionCandidate,
+    pacing: TranscriptionPacing,
+  ): Promise<string | null> {
+    const { audio, transcriber } = this.deps;
+    if (!transcriber.detectLanguage || candidate.languageConfirmed) return null;
+    await pacing.waitForIdle();
+    const sample = await audio.decodeWindow(
+      candidate.absolutePath,
+      0,
+      Math.min(TRANSCRIPTION_WINDOW_MS, candidate.durationMs),
+    );
+    return transcriber.detectLanguage(sample);
   }
 }
