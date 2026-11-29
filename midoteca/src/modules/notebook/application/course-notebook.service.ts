@@ -1,19 +1,37 @@
 import { NotFoundError, ValidationError } from '../../../core/errors';
 import { newId } from '../../../core/ids';
-import type { CourseNotes, MethodologyItem } from '../domain/entities';
+import type {
+  CourseNotes,
+  LessonCapture,
+  LessonNoteHistoryEntry,
+  LessonNoteView,
+  MethodologyItem,
+} from '../domain/entities';
 import { methodologyText } from '../domain/methodology';
 import { COURSE_NOTES_FILE, notesMarkdown } from '../domain/notes';
 import type {
+  CaptureFileStore,
   CourseFolderLocator,
+  LessonLocator,
+  LessonNoteRepository,
   MethodologyRepository,
   NotesFile,
   NotesFileStore,
 } from '../domain/ports';
+import {
+  LessonNotes,
+  type LessonNotesHistoryInput,
+  type SaveLessonCaptureInput,
+  type SaveLessonNoteInput,
+} from './lesson-notes';
 
 export interface CourseNotebookDependencies {
   methodology: MethodologyRepository;
   courses: CourseFolderLocator;
   notes: NotesFileStore;
+  lessonNotes: LessonNoteRepository;
+  lessons: LessonLocator;
+  captures: CaptureFileStore;
   now: () => string;
 }
 
@@ -35,7 +53,29 @@ export interface SaveCourseNotesInput {
 
 /** Course notebook: methodology checklist and Markdown notes of each course. */
 export class CourseNotebookService {
-  constructor(private readonly deps: CourseNotebookDependencies) {}
+  private readonly lessonNotes: LessonNotes;
+
+  constructor(private readonly deps: CourseNotebookDependencies) {
+    this.lessonNotes = new LessonNotes(deps);
+  }
+
+  getLessonNote(lessonId: string): Promise<LessonNoteView> {
+    return this.lessonNotes.get(lessonId);
+  }
+
+  saveLessonNote(input: SaveLessonNoteInput): Promise<LessonNoteView> {
+    return this.lessonNotes.save(input);
+  }
+
+  /** Notes of the other lessons of the course, in course order. */
+  lessonNotesHistory(input: LessonNotesHistoryInput): Promise<LessonNoteHistoryEntry[]> {
+    return this.lessonNotes.history(input);
+  }
+
+  /** Saves a screenshot of the lesson in `capturas/` of the course folder. */
+  saveLessonCapture(input: SaveLessonCaptureInput): Promise<LessonCapture> {
+    return this.lessonNotes.saveCapture(input);
+  }
 
   async listMethodology(courseId: string): Promise<MethodologyItem[]> {
     await this.requireCourse(courseId);
@@ -77,8 +117,8 @@ export class CourseNotebookService {
 
   async getNotes(courseId: string): Promise<CourseNotes> {
     const folder = await this.reachableFolder(courseId);
-    if (!folder) return notesView(courseId, false, null);
-    return notesView(courseId, true, await this.deps.notes.read(folder, COURSE_NOTES_FILE));
+    if (!folder) return notesView(courseId, null, null);
+    return notesView(courseId, folder, await this.deps.notes.read(folder, COURSE_NOTES_FILE));
   }
 
   async saveNotes(input: SaveCourseNotesInput): Promise<CourseNotes> {
@@ -88,7 +128,7 @@ export class CourseNotebookService {
       throw new ValidationError('A pasta deste curso não está acessível para salvar as notas');
     }
     const file = await this.deps.notes.write(folder, COURSE_NOTES_FILE, markdown);
-    return notesView(input.courseId, true, file);
+    return notesView(input.courseId, folder, file);
   }
 
   private async reachableFolder(courseId: string): Promise<string | null> {
@@ -113,10 +153,11 @@ export class CourseNotebookService {
   }
 }
 
-function notesView(courseId: string, available: boolean, file: NotesFile | null): CourseNotes {
+function notesView(courseId: string, folder: string | null, file: NotesFile | null): CourseNotes {
   return {
     courseId,
-    available,
+    available: folder !== null,
+    folderPath: folder,
     fileName: COURSE_NOTES_FILE,
     markdown: file?.content ?? '',
     exists: file !== null,

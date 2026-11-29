@@ -3,9 +3,11 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { Document, PdfColorMode, PdfPageChunk } from '@/core/domain/library';
 import { useLibraryRepository } from '@/modules/library/presentation/LibraryProvider';
+import { useReaderWidth } from './useReaderWidth';
 import {
   normalizeReadingState,
   fitPageScale,
+  pageDisplayWidth,
   nextPage,
   pageRange,
   previousPage,
@@ -24,6 +26,8 @@ export interface PdfReaderState {
   currentPage: number;
   totalPages: number;
   zoom: number;
+  /** Largura exibida da página (px): ajustada ao leitor e ao zoom. */
+  pageWidth: number;
   colorMode: PdfColorMode;
   isUnavailable: boolean;
   isLoading: boolean;
@@ -63,6 +67,7 @@ export function usePdfReader(document: Document, initialPage?: number): PdfReade
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const pageWidth = pageDisplayWidth(useReaderWidth(containerRef), zoom);
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [pageCount, setPageCount] = useState<number | null>(null);
 
@@ -119,11 +124,13 @@ export function usePdfReader(document: Document, initialPage?: number): PdfReade
         if (!ctx) return;
 
         const outputScale = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-        const pageWidth = page.getViewport({ scale: 1 }).width;
-        const viewport = page.getViewport({ scale: fitPageScale(pageWidth, 720, zoom) });
+        // Área útil da página: a largura exibida menos o padding (4px) e a borda (1px).
+        const viewport = page.getViewport({
+          scale: fitPageScale(page.getViewport({ scale: 1 }).width, pageWidth - 10, 1),
+        });
         canvas.width = Math.floor(viewport.width * outputScale);
         canvas.height = Math.floor(viewport.height * outputScale);
-        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.width = '100%';
         canvas.style.height = 'auto';
 
         renderTask = page.render({
@@ -146,7 +153,7 @@ export function usePdfReader(document: Document, initialPage?: number): PdfReade
         /* ignore */
       }
     };
-  }, [pdfDoc, currentPage, zoom, colorMode]);
+  }, [pdfDoc, currentPage, pageWidth, colorMode]);
 
   // Persiste estado de leitura a cada alteração
   const persistState = useCallback(
@@ -237,6 +244,7 @@ export function usePdfReader(document: Document, initialPage?: number): PdfReade
     currentPage,
     totalPages,
     zoom,
+    pageWidth,
     colorMode,
     isUnavailable,
     isLoading,

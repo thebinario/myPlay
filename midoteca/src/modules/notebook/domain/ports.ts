@@ -1,4 +1,4 @@
-import type { MethodologyItem } from './entities';
+import type { LessonNote, LessonNoteHistoryEntry, MethodologyItem } from './entities';
 
 export interface MethodologyRepository {
   list(courseId: string): Promise<MethodologyItem[]>;
@@ -27,4 +27,35 @@ export interface NotesFileStore {
   folderReachable(folder: string): Promise<boolean>;
   read(folder: string, fileName: string): Promise<NotesFile | null>;
   write(folder: string, fileName: string, content: string): Promise<NotesFile>;
+}
+
+export interface LessonContext {
+  lessonId: string;
+  lessonTitle: string;
+  moduleTitle: string;
+  courseId: string;
+}
+
+/** Lessons of the catalog, as the notebook needs them. */
+export interface LessonLocator {
+  lessonContext(lessonId: string): Promise<LessonContext | null>;
+}
+
+export interface LessonNoteRepository {
+  find(lessonId: string): Promise<LessonNote | null>;
+  save(note: LessonNote): Promise<void>;
+  remove(lessonId: string): Promise<void>;
+  /** Non-empty notes of a course, in course order (section, module, lesson). */
+  listByCourse(courseId: string): Promise<LessonNoteHistoryEntry[]>;
+}
+
+/** Writes new image files, never overwriting an existing one. */
+export interface CaptureFileStore {
+  /** Saves `bytes` as `<folder>/<subfolder>/<baseName>.png` (or `<baseName> (n).png`). */
+  writeNew(
+    folder: string,
+    subfolder: string,
+    baseName: string,
+    bytes: Buffer,
+  ): Promise<{ fileName: string; absolutePath: string }>;
 }

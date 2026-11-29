@@ -333,7 +333,11 @@ midoteca/src/
 │   │   │   ├── queries/                   # list-documents.ts · …
 │   │   │   ├── use-cases/                 # attach · detach · detach-all
 │   │   │   └── services/document-association-service.ts
-│   │   └── infrastructure/document.repository.sqlite.ts
+│   │   ├── domain/annotations.ts          # marcação · texto · caneta (coordenadas 0..1 da página)
+│   │   ├── application/services/document-annotation-service.ts
+│   │   └── infrastructure/document.repository.sqlite.ts ·
+│   │                                      #   document-annotation.repository.sqlite.ts (migração 0017;
+│   │                                      #   o arquivo PDF nunca é alterado)
 │   │
 │   ├── media/      domain/{entities,repositories}.ts · infrastructure/media.repository.sqlite.ts
 │   │               domain/playability.ts (regra: playable | unsupported | damaged) ·
@@ -353,11 +357,14 @@ midoteca/src/
 │   │   │                                  #   use-cases/{save-track,save-schedule,study-timer,log-session,record-player-time} ·
 │   │   │                                  #   queries/{get-study-day,get-study-week}
 │   │   └── infrastructure/                # study.repository.sqlite.ts · study-course-catalog.sqlite.ts
-│   ├── notebook/   # caderno do curso: checklist de metodologia + notas em Markdown
+│   ├── notebook/   # caderno do curso: metodologia + notas do curso + notas/capturas de cada aula
 │   │   ├── domain/                        # entities · ports (MethodologyRepository, CourseFolderLocator,
 │   │   │                                  #   NotesFileStore) · methodology.ts · notes.ts (COURSE_NOTES_FILE = notas.md)
-│   │   ├── application/                   # course-notebook.service.ts
+│   │   │                                  #   captures.ts (capturas/, nome "Aula - 05m12s", só PNG)
+│   │   ├── application/                   # course-notebook.service.ts · lesson-notes.ts
 │   │   └── infrastructure/                # methodology.repository.sqlite.ts (migração 0015) ·
+│   │                                      #   lesson-note.repository.sqlite.ts (0016; histórico na ordem do curso) ·
+│   │                                      #   capture-file.store.fs.ts (sem sobrescrever) ·
 │   │                                      #   course-folder.locator.sqlite.ts · notes-file.store.fs.ts
 │   │                                      #   (escrita atômica do notas.md na pasta do curso)
 │   └── search/     domain/contracts.ts     # SearchRepository (reservado, Fase 2)
@@ -447,13 +454,17 @@ client/src/
 │   │       └── stories/*.stories.tsx
 │   │
 │   ├── documents/
-│   │   ├── domain/pdf-reading.ts
+│   │   ├── domain/pdf-reading.ts · annotations.ts (read models + DocumentAnnotationsRepository)
+│   │   ├── infrastructure/ipc/ipc-document-annotations.repository.ts (+ integração)
 │   │   ├── application/{dependencies.ts, use-cases/}   # load-page-range · persist-reading-state
 │   │   └── presentation/
 │   │       ├── views/PdfViewer.tsx
 │   │       ├── components/                # PdfToolbar · PdfPageViewport · PdfTextPage ·
-│   │       │                              #   PdfUnavailableState
-│   │       ├── hooks/usePdfReader.ts
+│   │       │                              #   PdfUnavailableState · PdfAnnotationToolbar ·
+│   │       │                              #   PdfAnnotationLayer · PdfAnnotationShapes · PdfTextAnnotationInput
+│   │       ├── hooks/usePdfReader.ts · usePdfAnnotations.ts · useAnnotationGestures.ts ·
+│   │       │                              #   useReaderWidth.ts (página responsiva: pageDisplayWidth no domínio)
+│   │       ├── providers/AnnotationsProvider.tsx
 │   │       └── stories/*.stories.tsx
 │   │
 │   ├── search/
@@ -485,11 +496,15 @@ client/src/
 │   │   ├── domain/notebook.ts             # read models + NotebookRepository (contrato)
 │   │   ├── infrastructure/ipc/            # ipc-notebook.repository.ts (+ integração com o núcleo)
 │   │   └── presentation/
-│   │       ├── components/                # CourseNotebookPanel (abas Metodologia | Notas) ·
-│   │       │                              #   MethodologyChecklist · MethodologyItemRow · CourseNotesEditor · MarkdownPreview
-│   │       ├── hooks/                     # useMethodology · useCourseNotes (salvamento automático)
+│   │       ├── components/                # CourseNotebookPanel (abas Metodologia | Notas | PDFs; o PDF abre na aba
+│   │       │                              #   via slot renderDocument, composto no App com o PdfViewer) ·
+│   │       │                              #   NotesTab (Esta aula | Histórico | Curso) · LessonNoteEditor · LessonNotesHistory · ModuleDocumentsList ·
+│   │       │                              #   MethodologyChecklist · MethodologyItemRow · CourseNotesEditor ·
+│   │       │                              #   MarkdownEditorPane · MarkdownPreview · capture-markdown.ts
+│   │       ├── hooks/                     # useMethodology · useAutosavedMarkdown · useCourseNotes ·
+│   │       │                              #   useLessonNote · useLessonCapture
 │   │       ├── providers/NotebookProvider.tsx
-│   │       └── stories/                   # CourseNotebookPanel.stories.tsx · notebook-fixtures.ts
+│   │       └── stories/                   # CourseNotebookPanel · LessonNotes .stories.tsx · notebook-fixtures.ts
 │   │
 │   └── settings/presentation/views/SettingsView.tsx
 │

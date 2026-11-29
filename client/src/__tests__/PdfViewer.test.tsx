@@ -16,13 +16,14 @@ describe('MIDOTECA - Etapa 3A: Leitor de PDF Mockado (Tela 09)', () => {
     mockLibraryService.resetDocument(sampleDoc.id);
   });
 
-  it('mantém o PDF dentro do container com apenas 4px de margem interna', () => {
+  it('a página tem a largura ajustada ao leitor e 4px de margem interna', () => {
     render(
       <PdfPageViewport
         title="Apostila.pdf"
         currentPage={1}
         totalPages={6}
         zoom={1}
+        pageWidth={376}
         colorMode="dark"
         isUnavailable={false}
         isLoading={false}
@@ -36,7 +37,7 @@ describe('MIDOTECA - Etapa 3A: Leitor de PDF Mockado (Tela 09)', () => {
     );
 
     expect(screen.getByTestId('pdf-canvas')).toHaveStyle({ maxWidth: '100%', height: 'auto' });
-    expect(screen.getByTestId('pdf-page-canvas')).toHaveStyle({ maxWidth: '100%', padding: '4px' });
+    expect(screen.getByTestId('pdf-page-canvas')).toHaveStyle({ width: '376px', padding: '4px' });
   });
 
   it('deve abrir o documento restaurando automaticamente a última página lida', async () => {

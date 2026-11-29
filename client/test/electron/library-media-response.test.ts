@@ -31,6 +31,24 @@ describe('createLibraryMediaResponse', () => {
     await expect(response.text()).resolves.toBe('3456');
   });
 
+  it('permite CORS para o player capturar o quadro da aula num canvas', async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'midoteca-media-'));
+    const mediaPath = path.join(directory, 'video.mp4');
+    await writeFile(mediaPath, '0123456789');
+
+    const full = await createLibraryMediaResponse(
+      mediaPath,
+      new Request('midoteca-media://media/video.mp4'),
+    );
+    const partial = await createLibraryMediaResponse(
+      mediaPath,
+      new Request('midoteca-media://media/video.mp4', { headers: { range: 'bytes=0-1' } }),
+    );
+
+    expect(full.headers.get('access-control-allow-origin')).toBe('*');
+    expect(partial.headers.get('access-control-allow-origin')).toBe('*');
+  });
+
   it('declara o tipo de mídia correto para MP4 e MPEG-TS', async () => {
     directory = await mkdtemp(path.join(tmpdir(), 'midoteca-media-'));
     const mp4Path = path.join(directory, 'video.mp4');

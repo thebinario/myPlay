@@ -324,6 +324,10 @@ export const WithCourseNotebook: Story = {
     await expect(
       await canvas.findByRole('complementary', { name: 'Caderno do curso' }),
     ).toBeInTheDocument();
+    await expect(
+      await canvas.findByRole('textbox', { name: 'Anotações da aula' }),
+    ).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('tab', { name: 'Metodologia' }));
     await expect(await canvas.findByText('Assistir a aula sem pausar')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Caderno' }));
     await expect(canvas.queryByRole('complementary', { name: 'Caderno do curso' })).toBeNull();

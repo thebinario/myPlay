@@ -26,9 +26,31 @@ Todas as mudanças relevantes da Midoteca. Formato baseado em
   - *Notas*: Markdown com pré-visualização e salvamento automático no arquivo
     `notas.md` na raiz da pasta do curso (editável fora do app; não entra no
     catálogo ao reescanear). Cursos sem pasta acessível mostram um aviso.
+- **Anotações de cada aula na aba *Notas*:** ao abrir uma aula, o caderno abre em
+  *Notas › Esta aula*, uma nota em Markdown por aula (SQLite, migração 0016), com
+  salvamento automático. *Histórico* mostra as notas das outras aulas do curso,
+  na ordem do curso, e *Curso* traz o `notas.md`. O caderno pode ser expandido ao lado do vídeo.
+- **Captura da aula:** tira um print do quadro atual do vídeo e
+  - salva em `capturas/` na pasta do curso (`Aula - 05m12s.png`; nomes
+    repetidos ganham ` (2)`), inserindo a imagem na nota da aula; ou
+  - copia a imagem para a área de transferência.
+- **PDFs do módulo e anotações no PDF:** a aba *PDFs* do caderno abre o PDF
+  escolhido do módulo ali mesmo, ao lado da aula (o caderno se expande; o PDF
+  continua aberto ao trocar de aba e *Voltar* retorna à lista). No leitor, as ferramentas *Marcar*, *Escrever*, *Caneta* e
+  *Borracha* (5 cores) anotam cada página para fazer os exercícios. As
+  anotações ficam no banco (migração 0017) e voltam ao reabrir; o arquivo PDF
+  original nunca é alterado.
 
 ### Alterado
 
+- **Leitor de PDF responsivo:** a 100% a página ocupa a largura disponível do
+  leitor (até 960px), em tela cheia ou no caderno ao lado da aula, e se ajusta ao
+  redimensionar ou expandir/recolher o caderno; com zoom acima disso, rola na
+  horizontal. Antes a página tinha largura fixa de 720px.
+- **Mídia com CORS para captura:** o protocolo `midoteca-media://` responde com
+  `Access-Control-Allow-Origin: *` e o `<video>` usa `crossOrigin="anonymous"`,
+  para o quadro poder ser lido no canvas (só arquivos dentro das bibliotecas
+  continuam sendo servidos). Novo E2E: `npm run desktop:e2e:notebook`.
 - **Pre-commit roda os testes:** além de formatar com Prettier, o hook roda os
   testes relacionados aos arquivos do commit (`midoteca/` e os projetos
   `unit`/`integration` de `client/`) e interrompe o commit se algum falhar.

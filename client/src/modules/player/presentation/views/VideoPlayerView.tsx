@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { ArrowLeft, NotebookPen } from 'lucide-react';
-import type { Course } from '@/core/domain/library';
+import type { Course, Document } from '@/core/domain/library';
 import { useVideoPlayer } from '@/modules/player/presentation/hooks/useVideoPlayer';
 import { PlayerSurface } from '@/modules/player/presentation/components/PlayerSurface';
 import { CourseNotebookPanel } from '@/modules/notebook/presentation/components/CourseNotebookPanel';
 import { useNotebookRepository } from '@/modules/notebook/presentation/providers/NotebookProvider';
+import { captureVideoFrame } from '@/modules/player/infrastructure/video-frame-capture';
 
 interface VideoPlayerViewProps {
   course: Course;
@@ -18,6 +19,9 @@ interface VideoPlayerViewProps {
   autoPlay?: boolean;
   /** Reporta o estado de reprodução atual (usado pelo mini player). */
   onProgress?: (snapshot: { currentTime: number; isPlaying: boolean }) => void;
+  /** Abre um PDF do módulo no leitor (aba PDFs do caderno). */
+  /** Leitor de PDF mostrado na aba PDFs do caderno (composição no app). */
+  renderDocument?: (document: Document, onClose: () => void) => React.ReactNode;
 }
 
 export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
@@ -28,6 +32,7 @@ export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
   resumeTime,
   autoPlay,
   onProgress,
+  renderDocument,
 }) => {
   const player = useVideoPlayer({
     course,
@@ -39,7 +44,15 @@ export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
   });
   const notebookAvailable = useNotebookRepository().available;
   const [notebookOpen, setNotebookOpen] = useState(true);
+  const [notebookExpanded, setNotebookExpanded] = useState(false);
   const showNotebook = notebookAvailable && notebookOpen;
+  const lessonModule = course.modules.find((module) => module.id === player.currentLesson.moduleId);
+  const lessonDocuments = lessonModule?.documents ?? [];
+  const moduleDocuments = lessonDocuments.map(({ id, title }) => ({ id, title }));
+  const renderModuleDocument = (documentId: string, onClose: () => void) => {
+    const document = lessonDocuments.find((entry) => entry.id === documentId);
+    return document && renderDocument ? renderDocument(document, onClose) : null;
+  };
 
   const statusLabel = player.hasError
     ? 'Indisponível'
@@ -171,8 +184,23 @@ export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
           <PlayerSurface player={player} />
         </div>
         {showNotebook && (
-          <div style={{ width: 'clamp(280px, 28vw, 400px)', flexShrink: 0, minHeight: 0 }}>
-            <CourseNotebookPanel courseId={course.id} />
+          <div
+            style={{
+              width: notebookExpanded ? 'min(55vw, 880px)' : 'clamp(280px, 28vw, 400px)',
+              flexShrink: 0,
+              minHeight: 0,
+              transition: 'width 0.2s ease',
+            }}
+          >
+            <CourseNotebookPanel
+              courseId={course.id}
+              lesson={{ id: player.currentLesson.id, title: player.currentLesson.title }}
+              captureFrame={() => captureVideoFrame(player.videoRef.current)}
+              moduleDocuments={renderDocument ? moduleDocuments : undefined}
+              renderDocument={renderDocument ? renderModuleDocument : undefined}
+              expanded={notebookExpanded}
+              onToggleExpanded={() => setNotebookExpanded((value) => !value)}
+            />
           </div>
         )}
       </div>

@@ -69,3 +69,17 @@ export function scrollRatio(scrollTop: number, scrollHeight: number, clientHeigh
   const ratio = scrollTop / maxScroll;
   return Math.min(1, Math.max(0, ratio));
 }
+
+/** Página responsiva: a 100% ocupa a largura do leitor, entre o mínimo e o máximo. */
+export const PAGE_MIN_WIDTH = 200;
+export const PAGE_MAX_WIDTH = 960;
+export const PAGE_DEFAULT_WIDTH = 720;
+
+/** Largura exibida da página (px) para a largura disponível e o zoom do usuário. */
+export function pageDisplayWidth(availableWidth: number, zoom: number): number {
+  const fit =
+    availableWidth > 0
+      ? Math.min(Math.max(availableWidth, PAGE_MIN_WIDTH), PAGE_MAX_WIDTH)
+      : PAGE_DEFAULT_WIDTH;
+  return Math.round(fit * zoom);
+}

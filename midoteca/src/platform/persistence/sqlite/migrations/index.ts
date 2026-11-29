@@ -13,6 +13,8 @@ import { migration0012OrganizationSuggestions } from './0012-organization-sugges
 import { migration0013StudyPlanner } from './0013-study-planner';
 import { migration0014StudyLibraryTracks } from './0014-study-library-tracks';
 import { migration0015CourseMethodology } from './0015-course-methodology';
+import { migration0016LessonNotes } from './0016-lesson-notes';
+import { migration0017DocumentAnnotations } from './0017-document-annotations';
 import type { Migration } from './types';
 
 /** Ordered, append-only list. Never reorder or renumber existing entries. */
@@ -32,4 +34,6 @@ export const MIGRATIONS: readonly Migration[] = [
   migration0013StudyPlanner,
   migration0014StudyLibraryTracks,
   migration0015CourseMethodology,
+  migration0016LessonNotes,
+  migration0017DocumentAnnotations,
 ];

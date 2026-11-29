@@ -565,3 +565,79 @@ describe('desktop API — caderno do curso', () => {
     }
   });
 });
+
+describe('desktop API — anotações da aula e do PDF', () => {
+  it('expõe notas por aula, histórico, captura e anotações do PDF', async () => {
+    const temp = createTempDatabase();
+    const library = createTempLibrary();
+    const app = createMidoteca({ databaseFile: temp.file });
+    const api = createDesktopApi(app);
+    try {
+      library.write('Curso/Módulo 1/Aula 1.mp4', 'a1');
+      library.write('Curso/Módulo 1/Aula 2.mp4', 'a2');
+      library.write('Curso/Módulo 1/Lista.pdf', '%PDF-1.4');
+      const source = await app.sources.addSource({ rootPath: library.root });
+      await app.indexer.runScan({ sourceId: source.id });
+      const [course] = await app.courses.listBySource(source.id);
+      const [module] = await app.courses.listModules(course.id);
+      const [first, second] = await app.courses.listLessons(module.id);
+
+      unwrap(
+        await api.handle({
+          method: 'notebook.lessonNotes.save',
+          params: { lessonId: first.id, markdown: 'nota da aula 1' },
+        }),
+      );
+      expect(
+        await api.handle({
+          method: 'notebook.lessonNotes.history',
+          params: { courseId: course.id, excludeLessonId: second.id },
+        }),
+      ).toMatchObject({ ok: true, data: [{ lessonId: first.id, markdown: 'nota da aula 1' }] });
+
+      const capture = await api.handle({
+        method: 'notebook.captures.save',
+        params: {
+          lessonId: second.id,
+          positionSeconds: 65,
+          pngBase64:
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        },
+      });
+      expect(capture).toMatchObject({
+        ok: true,
+        data: { relativePath: 'capturas/Aula 2 - 01m05s.png' },
+      });
+
+      const [document] = await app.documents.list();
+      const saved = unwrap<{ id: string }>(
+        await api.handle({
+          method: 'documents.annotations.save',
+          params: {
+            documentId: document.id,
+            page: 1,
+            kind: 'text',
+            color: '#2563eb',
+            data: { x: 0.1, y: 0.1, text: 'x = 2' },
+          },
+        }),
+      );
+      expect(
+        await api.handle({
+          method: 'documents.annotations.list',
+          params: { documentId: document.id, page: 1 },
+        }),
+      ).toMatchObject({ ok: true, data: [{ id: saved.id, color: '#2563EB' }] });
+      expect(
+        await api.handle({
+          method: 'documents.annotations.remove',
+          params: { annotationId: saved.id },
+        }),
+      ).toMatchObject({ ok: true });
+    } finally {
+      app.close();
+      temp.cleanup();
+      library.cleanup();
+    }
+  });
+});

@@ -78,10 +78,16 @@ import {
 } from '../modules/study';
 import {
   CourseNotebookService,
+  FsCaptureFileStore,
   FsNotesFileStore,
   SqliteCourseFolderLocator,
+  SqliteLessonNoteRepository,
   SqliteMethodologyRepository,
 } from '../modules/notebook';
+import {
+  DocumentAnnotationService,
+  SqliteDocumentAnnotationRepository,
+} from '../modules/documents';
 import { TypedEventBus } from '../platform/events/typed-event-bus';
 import { FsManifestLoader } from '../platform/fs/manifest-loader';
 import { RecursiveFileScanner } from '../platform/fs/recursive-scanner';
@@ -192,6 +198,8 @@ export interface Midoteca {
   readonly study: StudyService;
   /** Course notebook: methodology checklist and Markdown notes (`notas.md`). */
   readonly notebook: CourseNotebookService;
+  /** Highlights, text and pen over PDFs (the PDF file is never modified). */
+  readonly annotations: DocumentAnnotationService;
   close(): void;
 }
 
@@ -231,10 +239,19 @@ export function createMidoteca(options: MidotecaOptions = {}): Midoteca {
     catalog: new SqliteStudyCourseCatalog(database),
     clock: options.clock ?? (() => new Date()),
   });
+  const lessonNoteRepository = new SqliteLessonNoteRepository(database);
   const notebook = new CourseNotebookService({
     methodology: new SqliteMethodologyRepository(database),
     courses: new SqliteCourseFolderLocator(database),
     notes: new FsNotesFileStore(),
+    lessonNotes: lessonNoteRepository,
+    lessons: lessonNoteRepository,
+    captures: new FsCaptureFileStore(),
+    now: nowIso,
+  });
+  const annotations = new DocumentAnnotationService({
+    annotations: new SqliteDocumentAnnotationRepository(database),
+    documents,
     now: nowIso,
   });
   const watchProgress = new WatchProgressService({
@@ -369,6 +386,7 @@ export function createMidoteca(options: MidotecaOptions = {}): Midoteca {
     organizationSuggestions,
     study,
     notebook,
+    annotations,
     contentSearch: new ContentSearchService(content),
     subtitles: new LessonSubtitlesService({
       lookup: new SqliteLessonSubtitleLookup(database),

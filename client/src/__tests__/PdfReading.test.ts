@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
+  PAGE_MAX_WIDTH,
+  PAGE_MIN_WIDTH,
   ZOOM_MAX,
   ZOOM_MIN,
   clampPage,
   fitPageScale,
   nextPage,
+  pageDisplayWidth,
   normalizeReadingState,
   pageRange,
   previousPage,
@@ -83,5 +86,26 @@ describe('pdf-reading — estado de leitura normalizado', () => {
         relativeScrollPosition: 0,
       }),
     ).toEqual({ currentPage: 1, zoom: 1, colorMode: 'dark', relativeScrollPosition: 0 });
+  });
+});
+
+describe('pdf-reading — página responsiva', () => {
+  it('a 100% a página ocupa a largura disponível', () => {
+    expect(pageDisplayWidth(376, 1)).toBe(376);
+    expect(pageDisplayWidth(640, 1)).toBe(640);
+  });
+
+  it('em telas largas a página para numa largura confortável de leitura', () => {
+    expect(pageDisplayWidth(1800, 1)).toBe(PAGE_MAX_WIDTH);
+  });
+
+  it('o zoom do usuário escala a largura ajustada', () => {
+    expect(pageDisplayWidth(400, 1.5)).toBe(600);
+    expect(pageDisplayWidth(400, 0.5)).toBe(200);
+  });
+
+  it('não encolhe abaixo do mínimo legível e, sem medida, usa o padrão', () => {
+    expect(pageDisplayWidth(80, 1)).toBe(PAGE_MIN_WIDTH);
+    expect(pageDisplayWidth(0, 1)).toBe(720);
   });
 });

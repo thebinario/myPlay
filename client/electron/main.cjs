@@ -7,14 +7,25 @@
  */
 const path = require('node:path');
 const { realpath } = require('node:fs/promises');
-const { app, BrowserWindow, dialog, ipcMain, protocol, shell } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  clipboard,
+  ClipboardItem,
+  dialog,
+  ipcMain,
+  protocol,
+  shell,
+} = require('electron');
 const { createMidoteca, createDesktopApi, DESKTOP_EVENTS } = require('@midoteca/core');
 const { createLibraryMediaResponse } = require('./library-media-response.cjs');
+const { writePngToClipboard } = require('./clipboard-image.cjs');
 const { runDesktopSmoke } = require('./desktop-smoke.cjs');
 
 const RPC_CHANNEL = 'midoteca:rpc';
 const EVENT_CHANNEL = 'midoteca:event';
 const PICK_DIRECTORY_CHANNEL = 'midoteca:pickDirectory';
+const COPY_IMAGE_CHANNEL = 'midoteca:copyImage';
 const MEDIA_SCHEME = 'midoteca-media';
 
 protocol.registerSchemesAsPrivileged([
@@ -152,6 +163,11 @@ app.whenReady().then(async () => {
   }
 
   ipcMain.handle(RPC_CHANNEL, async (_event, request) => api.handle(request));
+
+  // Captura da aula → área de transferência (PNG em base64 vindo do renderer).
+  ipcMain.handle(COPY_IMAGE_CHANNEL, (_event, pngBase64) =>
+    writePngToClipboard({ clipboard, ClipboardItem }, pngBase64),
+  );
 
   ipcMain.handle(PICK_DIRECTORY_CHANNEL, async () => {
     const result = await dialog.showOpenDialog(mainWindow ?? undefined, {

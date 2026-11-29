@@ -8,3 +8,6 @@ export * from './application/use-cases/detach-document';
 export * from './application/use-cases/detach-all-documents';
 export * from './application/services/document-association-service';
 export * from './infrastructure/document.repository.sqlite';
+export * from './domain/annotations';
+export * from './application/services/document-annotation-service';
+export * from './infrastructure/document-annotation.repository.sqlite';

@@ -411,6 +411,9 @@ export const App: React.FC = () => {
               resumeTime={resumeTime}
               autoPlay={session?.kind === 'lesson' ? session.isPlaying : false}
               onProgress={handlePlayerProgress}
+              renderDocument={(document, onClose) => (
+                <PdfViewer document={document} onBack={onClose} />
+              )}
             />
           )}
 

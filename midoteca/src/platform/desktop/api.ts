@@ -323,7 +323,9 @@ export function createDesktopApi(midoteca: Midoteca): DesktopApi {
         return midoteca.settings.list();
 
       default:
-        if (method.startsWith('notebook.')) return dispatchNotebook(midoteca, method, params);
+        if (method.startsWith('notebook.') || method.startsWith('documents.annotations.')) {
+          return dispatchNotebook(midoteca, method, params);
+        }
         return dispatchStudy(midoteca, method, params);
     }
   }

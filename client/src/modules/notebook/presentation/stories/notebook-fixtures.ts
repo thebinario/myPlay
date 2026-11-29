@@ -1,8 +1,35 @@
 import type {
   CourseNotesView,
+  LessonCaptureView,
+  LessonNoteHistoryEntryView,
+  LessonNoteView,
   MethodologyItemView,
   NotebookRepository,
 } from '@/modules/notebook/domain/notebook';
+
+/** Pasta do curso nas fixtures (as capturas ficam em `capturas/`). */
+export const sampleFolder = '/HD/Cursos/Web Hacking';
+
+/** 1×1 PNG, usado como "quadro" capturado nas stories e testes. */
+export const samplePngBase64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+export const sampleHistory: LessonNoteHistoryEntryView[] = [
+  {
+    lessonId: 'les-0-1',
+    lessonTitle: 'Introdução ao Burp Suite',
+    moduleTitle: 'Módulo 1: Ferramentas',
+    markdown: '- Proxy em `127.0.0.1:8080`\n- Instalar o certificado CA',
+    updatedAt: '2026-11-27T21:10:00.000Z',
+  },
+  {
+    lessonId: 'les-0-2',
+    lessonTitle: 'Repeater e Intruder',
+    moduleTitle: 'Módulo 1: Ferramentas',
+    markdown: '**Intruder** é lento na versão Community — usar o `ffuf`.',
+    updatedAt: '2026-11-28T20:00:00.000Z',
+  },
+];
 
 export const sampleMethodology: MethodologyItemView[] = [
   item('m1', 'Assistir a aula sem pausar', true, 0),
@@ -37,6 +64,10 @@ export interface FakeNotebookState {
   notes?: string | null;
   /** false: curso sem pasta acessível. */
   notesAvailable?: boolean;
+  /** Notas por aula (`lessonId` → Markdown). */
+  lessonNotes?: Record<string, string>;
+  /** Histórico de notas de outras aulas devolvido pelo "núcleo". */
+  history?: LessonNoteHistoryEntryView[];
   /** Atraso das respostas (ms), para ver estados de carregamento. */
   delayMs?: number;
 }
@@ -52,7 +83,22 @@ export function createFakeNotebookRepository(state: FakeNotebookState = {}) {
     update: [] as unknown[],
     remove: [] as string[],
     saveNotes: [] as [string, string][],
+    saveLessonNote: [] as [string, string][],
+    history: [] as [string, string | null | undefined][],
+    captures: [] as [string, number][],
+    copies: [] as string[],
   };
+  const lessonNotes: Record<string, string> = { ...(state.lessonNotes ?? {}) };
+  const folderPath = notesAvailable ? sampleFolder : null;
+  let captureCount = 0;
+  const lessonView = (lessonId: string): LessonNoteView => ({
+    lessonId,
+    courseId: 'course-web',
+    markdown: lessonNotes[lessonId] ?? '',
+    exists: lessonId in lessonNotes,
+    updatedAt: lessonId in lessonNotes ? '2026-11-29T12:00:00.000Z' : null,
+    folderPath,
+  });
   const wait = () => new Promise((resolve) => setTimeout(resolve, state.delayMs ?? 0));
   const notesView = (courseId: string): CourseNotesView => ({
     courseId,
@@ -61,6 +107,7 @@ export function createFakeNotebookRepository(state: FakeNotebookState = {}) {
     markdown: notes ?? '',
     exists: notes !== null,
     updatedAt: notes === null ? null : '2026-11-29T12:00:00.000Z',
+    folderPath,
   });
 
   const repository: NotebookRepository & { calls: typeof calls } = {
@@ -106,6 +153,41 @@ export function createFakeNotebookRepository(state: FakeNotebookState = {}) {
       if (!notesAvailable) throw new Error('A pasta deste curso não está acessível');
       notes = markdown;
       return notesView(courseId);
+    },
+    async getLessonNote(lessonId) {
+      await wait();
+      return lessonView(lessonId);
+    },
+    async saveLessonNote(lessonId, markdown) {
+      await wait();
+      calls.saveLessonNote.push([lessonId, markdown]);
+      if (markdown.trim()) lessonNotes[lessonId] = markdown;
+      else delete lessonNotes[lessonId];
+      return lessonView(lessonId);
+    },
+    async lessonNotesHistory(courseId, excludeLessonId) {
+      await wait();
+      calls.history.push([courseId, excludeLessonId]);
+      return (state.history ?? []).filter((entry) => entry.lessonId !== excludeLessonId);
+    },
+    async saveLessonCapture(lessonId, positionSeconds): Promise<LessonCaptureView> {
+      await wait();
+      calls.captures.push([lessonId, positionSeconds]);
+      if (!folderPath)
+        throw new Error('A pasta deste curso não está acessível para salvar a captura');
+      captureCount += 1;
+      const fileName = `Aula - captura ${captureCount}.png`;
+      return {
+        lessonId,
+        fileName,
+        relativePath: `capturas/${fileName}`,
+        absolutePath: `${folderPath}/capturas/${fileName}`,
+        positionSeconds,
+      };
+    },
+    async copyCapture(pngBase64) {
+      await wait();
+      calls.copies.push(pngBase64);
     },
   };
   return repository;

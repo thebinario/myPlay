@@ -57,6 +57,28 @@ describe('IpcNotebookRepository (integração com o núcleo)', () => {
     expect((await repository.listMethodology(courseId)).map((i) => i.text)).toEqual(['Exploração']);
   });
 
+  it('anota cada aula, mostra o histórico e salva capturas em capturas/', async () => {
+    const repository = new IpcNotebookRepository(createInProcessBridge(app));
+    const [module] = await app.courses.listModules(courseId);
+    const [lesson] = await app.courses.listLessons(module.id);
+    const png =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+    await repository.saveLessonNote(lesson.id, '## Aula 1');
+    const capture = await repository.saveLessonCapture(lesson.id, 75, png);
+
+    expect(await repository.getLessonNote(lesson.id)).toMatchObject({
+      markdown: '## Aula 1',
+      folderPath: join(libraryRoot, 'Web Hacking'),
+    });
+    expect(await repository.lessonNotesHistory(courseId)).toMatchObject([
+      { lessonId: lesson.id, markdown: '## Aula 1' },
+    ]);
+    expect(await repository.lessonNotesHistory(courseId, lesson.id)).toEqual([]);
+    expect(capture.relativePath).toBe('capturas/Aula 1 - 01m15s.png');
+    expect(readFileSync(capture.absolutePath)).toEqual(Buffer.from(png, 'base64'));
+  });
+
   it('salva as notas em notas.md na pasta do curso', async () => {
     const repository = new IpcNotebookRepository(createInProcessBridge(app));
 

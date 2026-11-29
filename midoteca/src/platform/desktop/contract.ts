@@ -6,12 +6,23 @@ import type {
   OrganizationSuggestionState,
   SaveCourseOrganization,
 } from '../../modules/courses';
-import type { Document } from '../../modules/documents';
+import type {
+  Document,
+  DocumentAnnotation,
+  ListAnnotationsInput,
+  SaveAnnotationInput,
+} from '../../modules/documents';
 import type {
   AddMethodologyItemInput,
   CourseNotes,
+  LessonCapture,
+  LessonNoteHistoryEntry,
+  LessonNotesHistoryInput,
+  LessonNoteView,
   MethodologyItem,
   SaveCourseNotesInput,
+  SaveLessonCaptureInput,
+  SaveLessonNoteInput,
   UpdateMethodologyItemInput,
 } from '../../modules/notebook';
 import type { IndexSummary, LibraryEvent } from '../../modules/indexing';
@@ -142,6 +153,13 @@ export const DESKTOP_METHODS = [
   'notebook.methodology.remove',
   'notebook.notes.get',
   'notebook.notes.save',
+  'notebook.lessonNotes.get',
+  'notebook.lessonNotes.save',
+  'notebook.lessonNotes.history',
+  'notebook.captures.save',
+  'documents.annotations.list',
+  'documents.annotations.save',
+  'documents.annotations.remove',
 ] as const;
 
 export type DesktopMethod = (typeof DESKTOP_METHODS)[number];
@@ -239,6 +257,17 @@ export interface DesktopParams {
   /** Markdown notes read from `notas.md` at the course folder. */
   'notebook.notes.get': { courseId: string };
   'notebook.notes.save': SaveCourseNotesInput;
+  'notebook.lessonNotes.get': { lessonId: string };
+  /** Blank Markdown removes the note. */
+  'notebook.lessonNotes.save': SaveLessonNoteInput;
+  /** Notes of the other lessons of the course, in course order. */
+  'notebook.lessonNotes.history': LessonNotesHistoryInput;
+  /** PNG screenshot saved in `capturas/` of the course folder. */
+  'notebook.captures.save': SaveLessonCaptureInput;
+  'documents.annotations.list': ListAnnotationsInput;
+  /** Creates, or updates when `id` is given. */
+  'documents.annotations.save': SaveAnnotationInput;
+  'documents.annotations.remove': { annotationId: string };
 }
 
 /** Response payload per method. */
@@ -311,6 +340,13 @@ export interface DesktopResults {
   'notebook.methodology.remove': null;
   'notebook.notes.get': CourseNotes;
   'notebook.notes.save': CourseNotes;
+  'notebook.lessonNotes.get': LessonNoteView;
+  'notebook.lessonNotes.save': LessonNoteView;
+  'notebook.lessonNotes.history': LessonNoteHistoryEntry[];
+  'notebook.captures.save': LessonCapture;
+  'documents.annotations.list': DocumentAnnotation[];
+  'documents.annotations.save': DocumentAnnotation;
+  'documents.annotations.remove': null;
 }
 
 /** Domain error kind, so the renderer can react without string matching. */

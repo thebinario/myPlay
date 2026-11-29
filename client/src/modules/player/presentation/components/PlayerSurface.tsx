@@ -87,6 +87,8 @@ export const PlayerSurface: React.FC<PlayerSurfaceProps> = ({ player }) => {
       <video
         ref={videoRef}
         src={currentLesson.videoUrl}
+        // CORS: permite desenhar o quadro num canvas (captura da aula).
+        crossOrigin="anonymous"
         poster={course.coverUrl}
         playsInline
         preload="metadata"

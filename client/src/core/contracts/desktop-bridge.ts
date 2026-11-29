@@ -14,6 +14,8 @@ export interface MidotecaBridge {
   onEvent(listener: (event: DesktopEvent) => void): () => void;
   /** Opens the OS directory picker; resolves to the absolute path or null. */
   pickDirectory(): Promise<string | null>;
+  /** Copies a PNG (base64) to the OS clipboard; absent outside Electron. */
+  copyImage?(pngBase64: string): Promise<void>;
 }
 
 export type { DesktopEvent, DesktopMethod } from '@midoteca/core';

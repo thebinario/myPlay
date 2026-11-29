@@ -39,6 +39,10 @@ async function createLibraryMediaResponse(filePath, request) {
   const file = await stat(filePath);
   const range = parseByteRange(request.headers.get('range'), file.size);
   const headers = new Headers({
+    // The player draws the current frame into a canvas (lesson captures); the
+    // <video crossOrigin="anonymous"> needs CORS or the canvas is tainted.
+    // The scheme only serves files inside the library roots (see main.cjs).
+    'Access-Control-Allow-Origin': '*',
     'Accept-Ranges': 'bytes',
     'Content-Type':
       CONTENT_TYPES[path.extname(filePath).toLowerCase()] ?? 'application/octet-stream',

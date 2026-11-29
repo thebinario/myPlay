@@ -24,4 +24,46 @@ export interface CourseNotes {
   exists: boolean;
   /** Last modification of the file (ISO), null when it does not exist. */
   updatedAt: string | null;
+  /** Course folder (resolves captures referenced as `capturas/…png`). */
+  folderPath: string | null;
+}
+
+/** Notes the user takes on one lesson (Markdown, stored in the catalog). */
+export interface LessonNote {
+  lessonId: string;
+  markdown: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LessonNoteView {
+  lessonId: string;
+  courseId: string;
+  markdown: string;
+  exists: boolean;
+  updatedAt: string | null;
+  /**
+   * Course folder, to resolve captures referenced by the notes
+   * (`capturas/…png`); null when the course has no folder.
+   */
+  folderPath: string | null;
+}
+
+/** A note of another lesson of the course, for the history. */
+export interface LessonNoteHistoryEntry {
+  lessonId: string;
+  lessonTitle: string;
+  moduleTitle: string;
+  markdown: string;
+  updatedAt: string;
+}
+
+/** Screenshot of a lesson saved in the course folder. */
+export interface LessonCapture {
+  lessonId: string;
+  fileName: string;
+  /** Relative to the course folder, with `/` (ready for Markdown links). */
+  relativePath: string;
+  absolutePath: string;
+  positionSeconds: number;
 }

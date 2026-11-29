@@ -1,6 +1,7 @@
 import React from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { resolveNoteImage } from './capture-markdown';
 import { notebookColors } from './notebook.styles';
 
 const css = `
@@ -14,6 +15,7 @@ const css = `
 .notebook-markdown ul, .notebook-markdown ol { padding-left: 20px; }
 .notebook-markdown li.task-list-item { list-style: none; margin-left: -20px; }
 .notebook-markdown a { color: ${notebookColors.accent}; }
+.notebook-markdown img { max-width: 100%; border-radius: 6px; border: 1px solid ${notebookColors.border}; }
 .notebook-markdown code { background: ${notebookColors.surface}; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
 .notebook-markdown pre { background: ${notebookColors.surface}; border-radius: 6px; padding: 10px; overflow-x: auto; }
 .notebook-markdown pre code { padding: 0; }
@@ -22,11 +24,20 @@ const css = `
 .notebook-markdown th, .notebook-markdown td { border: 1px solid ${notebookColors.border}; padding: 4px 8px; }
 `;
 
+interface MarkdownPreviewProps {
+  markdown: string;
+  /** Pasta do curso: resolve imagens relativas (capturas da aula). */
+  folderPath?: string | null;
+}
+
 /**
  * Renderiza as notas em Markdown (GFM: tabelas, listas de tarefas). HTML bruto
- * do arquivo não é interpretado, então o `notas.md` não executa nada na tela.
+ * do arquivo não é interpretado, então a nota não executa nada na tela.
  */
-export const MarkdownPreview: React.FC<{ markdown: string }> = ({ markdown }) => (
+export const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
+  markdown,
+  folderPath = null,
+}) => (
   <div className="notebook-markdown">
     <style>{css}</style>
     {markdown.trim() ? (
@@ -34,6 +45,13 @@ export const MarkdownPreview: React.FC<{ markdown: string }> = ({ markdown }) =>
         remarkPlugins={[remarkGfm]}
         components={{
           a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
+          img: ({ node: _node, src, alt, ...props }) => (
+            <img
+              {...props}
+              alt={alt ?? ''}
+              src={resolveNoteImage(typeof src === 'string' ? src : undefined, folderPath)}
+            />
+          ),
         }}
       >
         {markdown}

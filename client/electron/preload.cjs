@@ -9,6 +9,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const RPC_CHANNEL = 'midoteca:rpc';
 const EVENT_CHANNEL = 'midoteca:event';
 const PICK_DIRECTORY_CHANNEL = 'midoteca:pickDirectory';
+const COPY_IMAGE_CHANNEL = 'midoteca:copyImage';
 
 contextBridge.exposeInMainWorld('midoteca', {
   // The main process answers with the transport envelope `{ ok, data }` /
@@ -23,6 +24,7 @@ contextBridge.exposeInMainWorld('midoteca', {
     return response.data;
   },
   pickDirectory: () => ipcRenderer.invoke(PICK_DIRECTORY_CHANNEL),
+  copyImage: (pngBase64) => ipcRenderer.invoke(COPY_IMAGE_CHANNEL, pngBase64),
   onEvent: (listener) => {
     const handler = (_event, payload) => listener(payload);
     ipcRenderer.on(EVENT_CHANNEL, handler);

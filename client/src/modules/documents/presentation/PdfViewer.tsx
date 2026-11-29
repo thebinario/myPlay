@@ -1,8 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { Document } from '@/core/domain/library';
 import { usePdfReader } from '@/modules/documents/presentation/hooks/usePdfReader';
 import { PdfToolbar } from '@/modules/documents/presentation/PdfToolbar';
 import { PdfPageViewport } from '@/modules/documents/presentation/PdfPageViewport';
+import { usePdfAnnotations } from '@/modules/documents/presentation/hooks/usePdfAnnotations';
+import { PdfAnnotationLayer } from '@/modules/documents/presentation/PdfAnnotationLayer';
+import {
+  ANNOTATION_COLORS,
+  PdfAnnotationToolbar,
+  type AnnotationTool,
+} from '@/modules/documents/presentation/PdfAnnotationToolbar';
 
 interface PdfViewerProps {
   document: Document;
@@ -13,6 +20,9 @@ interface PdfViewerProps {
 
 export const PdfViewer: React.FC<PdfViewerProps> = ({ document, onBack, initialPage }) => {
   const reader = usePdfReader(document, initialPage);
+  const annotations = usePdfAnnotations(document.id, reader.currentPage);
+  const [tool, setTool] = useState<AnnotationTool>('none');
+  const [color, setColor] = useState(ANNOTATION_COLORS[0].value);
 
   return (
     <div
@@ -40,11 +50,22 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ document, onBack, initialP
         onToggleColorMode={reader.handleToggleColorMode}
       />
 
+      {annotations.available && !reader.isUnavailable && (
+        <PdfAnnotationToolbar
+          tool={tool}
+          color={color}
+          onToolChange={setTool}
+          onColorChange={setColor}
+          error={annotations.error}
+        />
+      )}
+
       <PdfPageViewport
         title={document.title}
         currentPage={reader.currentPage}
         totalPages={reader.totalPages}
         zoom={reader.zoom}
+        pageWidth={reader.pageWidth}
         colorMode={reader.colorMode}
         isUnavailable={reader.isUnavailable}
         isLoading={reader.isLoading}
@@ -54,6 +75,19 @@ export const PdfViewer: React.FC<PdfViewerProps> = ({ document, onBack, initialP
         canvasRef={reader.canvasRef}
         onScroll={reader.handleScroll}
         onReconnect={reader.handleReconnect}
+        overlay={
+          annotations.available ? (
+            <PdfAnnotationLayer
+              page={reader.currentPage}
+              annotations={annotations.annotations}
+              tool={tool}
+              color={color}
+              onCreate={(draft) => void annotations.create(draft, color)}
+              onUpdateText={(annotation, text) => void annotations.updateText(annotation, text)}
+              onRemove={(annotation) => void annotations.remove(annotation)}
+            />
+          ) : undefined
+        }
       />
     </div>
   );
