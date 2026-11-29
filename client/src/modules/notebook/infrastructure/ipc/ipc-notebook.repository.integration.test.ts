@@ -79,6 +79,36 @@ describe('IpcNotebookRepository (integração com o núcleo)', () => {
     expect(readFileSync(capture.absolutePath)).toEqual(Buffer.from(png, 'base64'));
   });
 
+  it('a nota da aula aparece no notas.md e a seção editada lá volta para a aula', async () => {
+    const repository = new IpcNotebookRepository(createInProcessBridge(app));
+    const [module] = await app.courses.listModules(courseId);
+    const [lesson] = await app.courses.listLessons(module.id);
+
+    await repository.saveLessonNote(lesson.id, 'nota da aula');
+    const course = await repository.getNotes(courseId);
+    expect(course.markdown).toContain('### Aula 1');
+    expect(course.markdown).toContain('nota da aula');
+
+    await repository.saveNotes(
+      courseId,
+      course.markdown.replace('nota da aula', 'editada no curso'),
+    );
+    expect((await repository.getLessonNote(lesson.id)).markdown).toBe('editada no curso');
+  });
+
+  it('ao trocar de nota, a leitura seguinte já vê o que acabou de ser salvo', async () => {
+    const repository = new IpcNotebookRepository(createInProcessBridge(app));
+    const [module] = await app.courses.listModules(courseId);
+    const [lesson] = await app.courses.listLessons(module.id);
+
+    // Como ao sair de "Esta aula" para "Curso": salva sem esperar e já carrega.
+    const saving = repository.saveLessonNote(lesson.id, 'digitado agora');
+    const course = await repository.getNotes(courseId);
+    await saving;
+
+    expect(course.markdown).toContain('digitado agora');
+  });
+
   it('salva as notas em notas.md na pasta do curso', async () => {
     const repository = new IpcNotebookRepository(createInProcessBridge(app));
 

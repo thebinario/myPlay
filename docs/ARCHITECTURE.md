@@ -361,7 +361,9 @@ midoteca/src/
 │   │   ├── domain/                        # entities · ports (MethodologyRepository, CourseFolderLocator,
 │   │   │                                  #   NotesFileStore) · methodology.ts · notes.ts (COURSE_NOTES_FILE = notas.md)
 │   │   │                                  #   captures.ts (capturas/, nome "Aula - 05m12s", só PNG)
+│   │   │                                  #   lesson-sections.ts (seção de cada aula no notas.md, regras puras)
 │   │   ├── application/                   # course-notebook.service.ts · lesson-notes.ts
+│   │   │                                  #   (sincroniza nota da aula ↔ seção do notas.md)
 │   │   └── infrastructure/                # methodology.repository.sqlite.ts (migração 0015) ·
 │   │                                      #   lesson-note.repository.sqlite.ts (0016; histórico na ordem do curso) ·
 │   │                                      #   capture-file.store.fs.ts (sem sobrescrever) ·

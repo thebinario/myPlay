@@ -29,7 +29,11 @@ Todas as mudanças relevantes da Midoteca. Formato baseado em
 - **Anotações de cada aula na aba *Notas*:** ao abrir uma aula, o caderno abre em
   *Notas › Esta aula*, uma nota em Markdown por aula (SQLite, migração 0016), com
   salvamento automático. *Histórico* mostra as notas das outras aulas do curso,
-  na ordem do curso, e *Curso* traz o `notas.md`. O caderno pode ser expandido ao lado do vídeo.
+  na ordem do curso, e *Curso* traz o `notas.md`. A nota de cada aula fica
+  espelhada numa seção própria do `notas.md` (título da aula + marcadores
+  invisíveis, ocultos também na pré-visualização do app): editar a nota da aula atualiza a seção no mesmo lugar, e editar a
+  seção no `notas.md` (no app ou fora dele) atualiza a nota daquela aula. Apagar
+  a nota remove a seção; tirar a seção do arquivo não apaga a nota. O caderno pode ser expandido ao lado do vídeo.
 - **Captura da aula:** tira um print do quadro atual do vídeo e
   - salva em `capturas/` na pasta do curso (`Aula - 05m12s.png`; nomes
     repetidos ganham ` (2)`), inserindo a imagem na nota da aula; ou

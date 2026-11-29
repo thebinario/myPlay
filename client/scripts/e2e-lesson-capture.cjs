@@ -179,6 +179,44 @@ async function main() {
     assert(copied > 5_000, `área de transferência sem a imagem (${copied} bytes)`);
     console.log('✓ captura copiada para a área de transferência', `${copied} bytes`);
 
+    // 3b. Nota da aula ↔ seção da aula no notas.md (Notas › Curso).
+    await page.getByRole('button', { name: 'Esta aula' }).click();
+    // O passo anterior deixou a nota na pré-visualização.
+    await page.getByRole('button', { name: 'Editar', exact: true }).click();
+    const lessonEditor = page.getByRole('textbox', { name: 'Anotações da aula' });
+    await lessonEditor.fill('Digitado na aula');
+    // Troca logo, antes do salvamento automático: o rascunho não pode se perder.
+    await page.getByRole('button', { name: 'Curso', exact: true }).click();
+    const courseEditor = page.getByRole('textbox', { name: 'Notas em Markdown' });
+    await waitFor(
+      page,
+      async () => (await courseEditor.inputValue()).includes('Digitado na aula'),
+      10_000,
+      'nota da aula refletida no notas.md',
+    );
+    const notasMd = path.join(courseDir, 'notas.md');
+    assert(
+      fs.readFileSync(notasMd, 'utf8').includes(`### ${second.title}`),
+      'notas.md sem a seção da aula',
+    );
+    // Na pré-visualização do curso, os marcadores das seções ficam ocultos.
+    await page.getByRole('button', { name: 'Visualizar' }).click();
+    await page.locator('.notebook-markdown').getByRole('heading', { name: second.title }).waitFor();
+    const previewText = await page.locator('.notebook-markdown').textContent();
+    assert(!previewText?.includes('midoteca:aula'), 'marcadores visíveis na pré-visualização');
+    await page.getByRole('button', { name: 'Editar', exact: true }).click();
+    await courseEditor.fill(
+      (await courseEditor.inputValue()).replace('Digitado na aula', 'Editado no curso'),
+    );
+    await page.getByRole('button', { name: 'Esta aula' }).click();
+    await waitFor(
+      page,
+      async () => (await lessonEditor.inputValue()) === 'Editado no curso',
+      10_000,
+      'seção editada no notas.md refletida na nota da aula',
+    );
+    console.log('✓ nota da aula e seção da aula no notas.md refletem uma à outra');
+
     // 4. Histórico com a nota da outra aula.
     await page.getByRole('button', { name: 'Histórico' }).click();
     await page.getByText('Nota da primeira aula').waitFor();

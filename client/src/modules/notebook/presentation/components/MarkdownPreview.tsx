@@ -24,6 +24,29 @@ const css = `
 .notebook-markdown th, .notebook-markdown td { border: 1px solid ${notebookColors.border}; padding: 4px 8px; }
 `;
 
+interface MarkdownNode {
+  type: string;
+  value?: string;
+  children?: MarkdownNode[];
+}
+
+const HTML_COMMENT = /^\s*<!--[\s\S]*?-->\s*$/;
+
+/**
+ * Comentários HTML não aparecem na pré-visualização (como em qualquer leitor de
+ * Markdown): é neles que ficam os marcadores das seções das aulas no notas.md.
+ */
+function remarkHideHtmlComments() {
+  const prune = (node: MarkdownNode) => {
+    if (!node.children) return;
+    node.children = node.children.filter(
+      (child) => !(child.type === 'html' && HTML_COMMENT.test(child.value ?? '')),
+    );
+    node.children.forEach(prune);
+  };
+  return prune;
+}
+
 interface MarkdownPreviewProps {
   markdown: string;
   /** Pasta do curso: resolve imagens relativas (capturas da aula). */
@@ -32,7 +55,8 @@ interface MarkdownPreviewProps {
 
 /**
  * Renderiza as notas em Markdown (GFM: tabelas, listas de tarefas). HTML bruto
- * do arquivo não é interpretado, então a nota não executa nada na tela.
+ * do arquivo não é interpretado (aparece como texto), então a nota não executa
+ * nada na tela; comentários HTML ficam ocultos.
  */
 export const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
   markdown,
@@ -42,7 +66,7 @@ export const MarkdownPreview: React.FC<MarkdownPreviewProps> = ({
     <style>{css}</style>
     {markdown.trim() ? (
       <Markdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkHideHtmlComments]}
         components={{
           a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
           img: ({ node: _node, src, alt, ...props }) => (
