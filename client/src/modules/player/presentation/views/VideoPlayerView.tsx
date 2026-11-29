@@ -1,8 +1,10 @@
-import React from 'react';
-import { ArrowLeft } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowLeft, NotebookPen } from 'lucide-react';
 import type { Course } from '@/core/domain/library';
 import { useVideoPlayer } from '@/modules/player/presentation/hooks/useVideoPlayer';
 import { PlayerSurface } from '@/modules/player/presentation/components/PlayerSurface';
+import { CourseNotebookPanel } from '@/modules/notebook/presentation/components/CourseNotebookPanel';
+import { useNotebookRepository } from '@/modules/notebook/presentation/providers/NotebookProvider';
 
 interface VideoPlayerViewProps {
   course: Course;
@@ -35,6 +37,9 @@ export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
     autoPlay,
     onProgress,
   });
+  const notebookAvailable = useNotebookRepository().available;
+  const [notebookOpen, setNotebookOpen] = useState(true);
+  const showNotebook = notebookAvailable && notebookOpen;
 
   const statusLabel = player.hasError
     ? 'Indisponível'
@@ -124,20 +129,52 @@ export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
           <span style={{ fontSize: '12px', color: '#64748B' }}>
             Aula {player.currentLessonIndex + 1} de {player.totalLessons}
           </span>
+          {notebookAvailable && (
+            <button
+              type="button"
+              aria-pressed={notebookOpen}
+              title={notebookOpen ? 'Ocultar o caderno do curso' : 'Mostrar o caderno do curso'}
+              onClick={() => setNotebookOpen((open) => !open)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                backgroundColor: notebookOpen ? 'rgba(165, 148, 255, 0.14)' : 'transparent',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                borderRadius: '6px',
+                color: notebookOpen ? '#A594FF' : '#94A3B8',
+                cursor: 'pointer',
+                fontSize: '12px',
+                fontWeight: 600,
+                padding: '6px 10px',
+              }}
+            >
+              <NotebookPen size={14} />
+              Caderno
+            </button>
+          )}
         </div>
       </div>
 
-      <div
-        style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '24px',
-          overflow: 'hidden',
-        }}
-      >
-        <PlayerSurface player={player} />
+      <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px',
+            overflow: 'hidden',
+          }}
+        >
+          <PlayerSurface player={player} />
+        </div>
+        {showNotebook && (
+          <div style={{ width: 'clamp(280px, 28vw, 400px)', flexShrink: 0, minHeight: 0 }}>
+            <CourseNotebookPanel courseId={course.id} />
+          </div>
+        )}
       </div>
     </div>
   );

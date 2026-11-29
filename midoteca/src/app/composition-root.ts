@@ -76,6 +76,12 @@ import {
   StudyService,
   type StudyClock,
 } from '../modules/study';
+import {
+  CourseNotebookService,
+  FsNotesFileStore,
+  SqliteCourseFolderLocator,
+  SqliteMethodologyRepository,
+} from '../modules/notebook';
 import { TypedEventBus } from '../platform/events/typed-event-bus';
 import { FsManifestLoader } from '../platform/fs/manifest-loader';
 import { RecursiveFileScanner } from '../platform/fs/recursive-scanner';
@@ -184,6 +190,8 @@ export interface Midoteca {
   readonly organizationSuggestions: OrganizationSuggestionService;
   /** Study planner: tracks, weekly schedule, time log and "o que estudar agora". */
   readonly study: StudyService;
+  /** Course notebook: methodology checklist and Markdown notes (`notas.md`). */
+  readonly notebook: CourseNotebookService;
   close(): void;
 }
 
@@ -222,6 +230,12 @@ export function createMidoteca(options: MidotecaOptions = {}): Midoteca {
     repository: new SqliteStudyRepository(database),
     catalog: new SqliteStudyCourseCatalog(database),
     clock: options.clock ?? (() => new Date()),
+  });
+  const notebook = new CourseNotebookService({
+    methodology: new SqliteMethodologyRepository(database),
+    courses: new SqliteCourseFolderLocator(database),
+    notes: new FsNotesFileStore(),
+    now: nowIso,
   });
   const watchProgress = new WatchProgressService({
     progress,
@@ -354,6 +368,7 @@ export function createMidoteca(options: MidotecaOptions = {}): Midoteca {
     duplicates,
     organizationSuggestions,
     study,
+    notebook,
     contentSearch: new ContentSearchService(content),
     subtitles: new LessonSubtitlesService({
       lookup: new SqliteLessonSubtitleLookup(database),

@@ -523,3 +523,45 @@ describe('desktop API — cronograma de estudos', () => {
     }
   });
 });
+
+describe('desktop API — caderno do curso', () => {
+  it('expõe a metodologia e as notas do curso', async () => {
+    const temp = createTempDatabase();
+    const library = createTempLibrary();
+    const app = createMidoteca({ databaseFile: temp.file });
+    const api = createDesktopApi(app);
+    try {
+      library.write('Curso/Módulo 1/Aula 1.mp4', 'a1');
+      const source = await app.sources.addSource({ rootPath: library.root });
+      await app.indexer.runScan({ sourceId: source.id });
+      const [course] = await app.courses.listBySource(source.id);
+
+      const added = await api.handle({
+        method: 'notebook.methodology.add',
+        params: { courseId: course.id, text: 'Recon' },
+      });
+      expect(added).toMatchObject({ ok: true, data: { text: 'Recon', done: false } });
+      const itemId = (added as { data: { id: string } }).data.id;
+      await api.handle({ method: 'notebook.methodology.update', params: { itemId, done: true } });
+      expect(
+        await api.handle({ method: 'notebook.methodology.list', params: { courseId: course.id } }),
+      ).toMatchObject({ ok: true, data: [{ id: itemId, done: true }] });
+
+      await api.handle({
+        method: 'notebook.notes.save',
+        params: { courseId: course.id, markdown: '# Notas' },
+      });
+      expect(
+        await api.handle({ method: 'notebook.notes.get', params: { courseId: course.id } }),
+      ).toMatchObject({ ok: true, data: { markdown: '# Notas', fileName: 'notas.md' } });
+
+      expect(
+        await api.handle({ method: 'notebook.methodology.remove', params: { itemId: 'nope' } }),
+      ).toMatchObject({ ok: false, error: { kind: 'not_found' } });
+    } finally {
+      app.close();
+      temp.cleanup();
+      library.cleanup();
+    }
+  });
+});

@@ -353,6 +353,13 @@ midoteca/src/
 │   │   │                                  #   use-cases/{save-track,save-schedule,study-timer,log-session,record-player-time} ·
 │   │   │                                  #   queries/{get-study-day,get-study-week}
 │   │   └── infrastructure/                # study.repository.sqlite.ts · study-course-catalog.sqlite.ts
+│   ├── notebook/   # caderno do curso: checklist de metodologia + notas em Markdown
+│   │   ├── domain/                        # entities · ports (MethodologyRepository, CourseFolderLocator,
+│   │   │                                  #   NotesFileStore) · methodology.ts · notes.ts (COURSE_NOTES_FILE = notas.md)
+│   │   ├── application/                   # course-notebook.service.ts
+│   │   └── infrastructure/                # methodology.repository.sqlite.ts (migração 0015) ·
+│   │                                      #   course-folder.locator.sqlite.ts · notes-file.store.fs.ts
+│   │                                      #   (escrita atômica do notas.md na pasta do curso)
 │   └── search/     domain/contracts.ts     # SearchRepository (reservado, Fase 2)
 │
 └── platform/                              # adapters de 2+ contextos
@@ -473,6 +480,16 @@ client/src/
 │   │       ├── hooks/                     # useStudyToday · useScheduleDraft · useStudyTracks · useLiveElapsed
 │   │       ├── providers/StudyProvider.tsx
 │   │       └── stories/                   # StudyView.stories.tsx · study-fixtures.ts
+│   │
+│   ├── notebook/                          # caderno do curso ao lado da aula (player)
+│   │   ├── domain/notebook.ts             # read models + NotebookRepository (contrato)
+│   │   ├── infrastructure/ipc/            # ipc-notebook.repository.ts (+ integração com o núcleo)
+│   │   └── presentation/
+│   │       ├── components/                # CourseNotebookPanel (abas Metodologia | Notas) ·
+│   │       │                              #   MethodologyChecklist · MethodologyItemRow · CourseNotesEditor · MarkdownPreview
+│   │       ├── hooks/                     # useMethodology · useCourseNotes (salvamento automático)
+│   │       ├── providers/NotebookProvider.tsx
+│   │       └── stories/                   # CourseNotebookPanel.stories.tsx · notebook-fixtures.ts
 │   │
 │   └── settings/presentation/views/SettingsView.tsx
 │

@@ -31,6 +31,8 @@ import { ActivityProvider } from '@/modules/activity/presentation/ActivityProvid
 import { OrganizationSuggestionProvider } from '@/modules/courses/presentation/OrganizationSuggestionProvider';
 import { IpcOrganizationSuggestionRepository } from '@/modules/courses/infrastructure/ipc/ipc-organization-suggestion.repository';
 import { IpcStudyRepository } from '@/modules/study/infrastructure/ipc/ipc-study.repository';
+import { IpcNotebookRepository } from '@/modules/notebook/infrastructure/ipc/ipc-notebook.repository';
+import { NotebookProvider } from '@/modules/notebook/presentation/providers/NotebookProvider';
 import { StudyProvider } from '@/modules/study/presentation/providers/StudyProvider';
 import '@/index.css';
 
@@ -73,6 +75,7 @@ const organizationSuggestionRepository = runtimeBridge
   : undefined;
 if (activityRepository) void activityRepository.hydrate();
 const studyRepository = runtimeBridge ? new IpcStudyRepository(runtimeBridge) : undefined;
+const notebookRepository = runtimeBridge ? new IpcNotebookRepository(runtimeBridge) : undefined;
 const contentSearchRepository = runtimeBridge
   ? new IpcContentSearchRepository(runtimeBridge)
   : undefined;
@@ -97,7 +100,9 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
                           repository={organizationSuggestionRepository}
                         >
                           <StudyProvider repository={studyRepository}>
-                            <App />
+                            <NotebookProvider repository={notebookRepository}>
+                              <App />
+                            </NotebookProvider>
                           </StudyProvider>
                         </OrganizationSuggestionProvider>
                       </ActivityProvider>

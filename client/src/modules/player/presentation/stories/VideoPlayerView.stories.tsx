@@ -3,6 +3,12 @@ import { within, userEvent, expect, waitFor, fireEvent } from 'storybook/test';
 import { VideoPlayerView } from '@/modules/player/presentation/views/VideoPlayerView';
 import { Course } from '@/core/domain/library';
 import { SubtitlesProvider } from '@/modules/player/presentation/providers/SubtitlesProvider';
+import { NotebookProvider } from '@/modules/notebook/presentation/providers/NotebookProvider';
+import {
+  createFakeNotebookRepository,
+  sampleMethodology,
+  sampleNotes,
+} from '@/modules/notebook/presentation/stories/notebook-fixtures';
 
 const mockCourse: Course = {
   id: 'course-react-desktop',
@@ -293,5 +299,33 @@ export const GeneratedSubtitles: Story = {
         'Nesta aula vamos configurar o ambiente.',
       ),
     );
+  },
+};
+
+/** Caderno do curso (Metodologia | Notas) ao lado da aula; o botão Caderno o oculta. */
+export const WithCourseNotebook: Story = {
+  args: { ...baseArgs },
+  decorators: [
+    (Story) => (
+      <NotebookProvider
+        repository={createFakeNotebookRepository({
+          methodology: sampleMethodology.map((item) => ({ ...item, courseId: mockCourse.id })),
+          notes: sampleNotes,
+        })}
+      >
+        <div style={{ height: '100vh' }}>
+          <Story />
+        </div>
+      </NotebookProvider>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole('complementary', { name: 'Caderno do curso' }),
+    ).toBeInTheDocument();
+    await expect(await canvas.findByText('Assistir a aula sem pausar')).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Caderno' }));
+    await expect(canvas.queryByRole('complementary', { name: 'Caderno do curso' })).toBeNull();
   },
 };

@@ -17,6 +17,16 @@ Todas as mudanças relevantes da Midoteca. Formato baseado em
 
 ## [Unreleased]
 
+### Adicionado
+
+- **Caderno do curso no player:** ao lado da aula, um painel com as abas
+  *Metodologia* e *Notas* (botão *Caderno* no cabeçalho oculta/mostra).
+  - *Metodologia*: checklist dos passos de estudo de cada curso; marcar,
+    editar o texto e adicionar ou remover itens (SQLite, migração 0015).
+  - *Notas*: Markdown com pré-visualização e salvamento automático no arquivo
+    `notas.md` na raiz da pasta do curso (editável fora do app; não entra no
+    catálogo ao reescanear). Cursos sem pasta acessível mostram um aviso.
+
 ### Alterado
 
 - **Pre-commit roda os testes:** além de formatar com Prettier, o hook roda os

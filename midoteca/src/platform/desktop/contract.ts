@@ -7,6 +7,13 @@ import type {
   SaveCourseOrganization,
 } from '../../modules/courses';
 import type { Document } from '../../modules/documents';
+import type {
+  AddMethodologyItemInput,
+  CourseNotes,
+  MethodologyItem,
+  SaveCourseNotesInput,
+  UpdateMethodologyItemInput,
+} from '../../modules/notebook';
 import type { IndexSummary, LibraryEvent } from '../../modules/indexing';
 import type {
   CourseSummary,
@@ -129,6 +136,12 @@ export const DESKTOP_METHODS = [
   'study.sessions.delete',
   'study.day',
   'study.week',
+  'notebook.methodology.list',
+  'notebook.methodology.add',
+  'notebook.methodology.update',
+  'notebook.methodology.remove',
+  'notebook.notes.get',
+  'notebook.notes.save',
 ] as const;
 
 export type DesktopMethod = (typeof DESKTOP_METHODS)[number];
@@ -218,6 +231,14 @@ export interface DesktopParams {
   'study.day': { date?: string | null };
   /** Monday–Sunday summary and streak (defaults to the current week). */
   'study.week': { date?: string | null };
+  'notebook.methodology.list': { courseId: string };
+  'notebook.methodology.add': AddMethodologyItemInput;
+  /** Edits the text and/or checks the item. */
+  'notebook.methodology.update': UpdateMethodologyItemInput;
+  'notebook.methodology.remove': { itemId: string };
+  /** Markdown notes read from `notas.md` at the course folder. */
+  'notebook.notes.get': { courseId: string };
+  'notebook.notes.save': SaveCourseNotesInput;
 }
 
 /** Response payload per method. */
@@ -284,6 +305,12 @@ export interface DesktopResults {
   'study.sessions.delete': null;
   'study.day': StudyDayView;
   'study.week': StudyWeekView;
+  'notebook.methodology.list': MethodologyItem[];
+  'notebook.methodology.add': MethodologyItem;
+  'notebook.methodology.update': MethodologyItem;
+  'notebook.methodology.remove': null;
+  'notebook.notes.get': CourseNotes;
+  'notebook.notes.save': CourseNotes;
 }
 
 /** Domain error kind, so the renderer can react without string matching. */

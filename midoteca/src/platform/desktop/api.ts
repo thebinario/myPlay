@@ -3,6 +3,7 @@ import { resolveAppDataDir } from '../../core/app-paths';
 import { ConflictError, NotFoundError, PersistenceError, ValidationError } from '../../core/errors';
 import type { Midoteca } from '../../app/composition-root';
 import { getCurrentVersion } from '../persistence/sqlite/migrator';
+import { dispatchNotebook } from './notebook-handlers';
 import { dispatchStudy } from './study-handlers';
 import {
   DESKTOP_METHODS,
@@ -322,6 +323,7 @@ export function createDesktopApi(midoteca: Midoteca): DesktopApi {
         return midoteca.settings.list();
 
       default:
+        if (method.startsWith('notebook.')) return dispatchNotebook(midoteca, method, params);
         return dispatchStudy(midoteca, method, params);
     }
   }

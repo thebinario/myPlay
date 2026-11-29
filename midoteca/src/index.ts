@@ -18,6 +18,7 @@ export * from './modules/indexing';
 export * from './modules/search';
 export * from './modules/assistant';
 export * from './modules/study';
+export * from './modules/notebook';
 export { createMidoteca } from './app/composition-root';
 export type { Midoteca, MidotecaOptions } from './app/composition-root';
 export * from './platform/desktop';
